@@ -1,0 +1,455 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-display: "Outfit", system-ui, sans-serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-obsidian: #090a0f;
+  --color-silk-surface: #11131a;
+  --color-silk-elevated: #171a24;
+  --color-silk-border: rgba(214, 220, 229, 0.12);
+  --color-silk-strong: rgba(214, 220, 229, 0.24);
+  --color-silk-text: #e8ecf2;
+  --color-silk-muted: #98a2b3;
+  --color-amber-dew: #e8a33d;
+  --color-amber-glow: #f5be6b;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    color-scheme: dark;
+    background-color: #090a0f;
+    color: #e8ecf2;
+    font-family: var(--font-sans);
+    overflow: hidden;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+}
+
+/* Custom subtle scrollbars for obsidian silk surfaces */
+.silk-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.silk-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.silk-scroll::-webkit-scrollbar-thumb {
+  background: rgba(214, 220, 229, 0.14);
+  border-radius: 9999px;
+}
+
+.silk-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(214, 220, 229, 0.26);
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Streaming silk caret */
+@keyframes silkPulse {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.25;
+  }
+}
+
+.silk-caret {
+  display: inline-block;
+  width: 2px;
+  height: 1.05em;
+  vertical-align: -0.15em;
+  margin-left: 2px;
+  background-color: #e8a33d;
+  animation: silkPulse 0.85s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+/* Travelling silk filament down the vertical spine while streaming */
+@keyframes silkFlowDown {
+  0% {
+    transform: translateY(-100%) scaleY(0.45);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.95;
+  }
+  80% {
+    opacity: 0.95;
+  }
+  100% {
+    transform: translateY(220%) scaleY(0.9);
+    opacity: 0;
+  }
+}
+
+.silk-flow-runner {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 45%;
+  background: linear-gradient(
+    to bottom,
+    rgba(232, 163, 61, 0) 0%,
+    rgba(245, 190, 107, 0.95) 55%,
+    rgba(232, 163, 61, 0) 100%
+  );
+  will-change: transform, opacity;
+  animation: silkFlowDown 1.15s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+/* Smooth arrival glow for newly woven answers */
+@keyframes silkWeaveIn {
+  0% {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.silk-weave-in {
+  animation: silkWeaveIn 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Flowing dashed silk pulse on active radial web map spoke */
+@keyframes spokeSilkFlow {
+  to {
+    stroke-dashoffset: -28;
+  }
+}
+
+.spoke-silk-flow {
+  stroke-dasharray: 6 8;
+  animation: spokeSilkFlow 0.75s linear infinite;
+}
+
+/* Subtle shimmering progress bar at top edge of active answer card */
+@keyframes silkEdgeGlide {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(260%);
+  }
+}
+
+.silk-edge-glide {
+  will-change: transform;
+  animation: silkEdgeGlide 1.35s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+/* Orb-web weaving animation while connecting thread */
+@keyframes webSpokeWeave {
+  0% {
+    stroke-dashoffset: 1;
+    opacity: 0;
+  }
+  10% {
+    opacity: 0.78;
+  }
+  32%, 82% {
+    stroke-dashoffset: 0;
+    opacity: 0.78;
+  }
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 0;
+  }
+}
+
+@keyframes webSpiralWeave {
+  0%, 14% {
+    stroke-dashoffset: 1;
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.9;
+  }
+  58%, 84% {
+    stroke-dashoffset: 0;
+    opacity: 0.9;
+  }
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 0;
+  }
+}
+
+@keyframes webOuterWeave {
+  0%, 34% {
+    stroke-dashoffset: 1;
+    opacity: 0;
+  }
+  42% {
+    opacity: 0.95;
+  }
+  74%, 86% {
+    stroke-dashoffset: 0;
+    opacity: 0.95;
+  }
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 0;
+  }
+}
+
+@keyframes webHubSpin {
+  0% {
+    transform: rotate(0deg) scale(0.88);
+    opacity: 0.65;
+  }
+  45% {
+    transform: rotate(180deg) scale(1);
+    opacity: 1;
+  }
+  85% {
+    transform: rotate(340deg) scale(0.96);
+    opacity: 0.95;
+  }
+  100% {
+    transform: rotate(360deg) scale(0.88);
+    opacity: 0.65;
+  }
+}
+
+@keyframes webDewPop {
+  0%, 28% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  42%, 80% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+}
+
+.web-weave-spoke {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: webSpokeWeave 2.2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.web-weave-inner {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: webSpiralWeave 2.2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.web-weave-outer {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: webOuterWeave 2.2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.web-weave-spinner {
+  transform-origin: 32px 32px;
+  animation: webHubSpin 2.2s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+
+.web-weave-dew {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: webDewPop 2.2s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+/* Crisp spider-red crimson text glow for user & Web messages */
+.silk-text-glow {
+  color: #fff1f4;
+  text-shadow:
+    0 0 6px rgba(255, 45, 85, 0.78),
+    0 0 16px rgba(225, 29, 72, 0.48);
+}
+
+.silk-text-glow::placeholder {
+  color: #a98690;
+  text-shadow: none;
+}
+
+/* Rich prose styles for Web's answers */
+.web-prose {
+  font-size: 0.96875rem;
+  line-height: 1.7;
+  color: #fff0f3;
+  letter-spacing: 0.008em;
+  word-break: break-word;
+  text-shadow:
+    0 0 6px rgba(255, 45, 85, 0.72),
+    0 0 15px rgba(225, 29, 72, 0.42);
+}
+
+.web-prose p {
+  margin-top: 0;
+  margin-bottom: 0.9rem;
+}
+
+.web-prose p:last-child {
+  margin-bottom: 0;
+}
+
+.web-prose h1,
+.web-prose h2,
+.web-prose h3,
+.web-prose h4 {
+  font-family: var(--font-display);
+  color: #fff5f7;
+  font-weight: 600;
+  margin-top: 1.35rem;
+  margin-bottom: 0.55rem;
+  line-height: 1.3;
+  text-shadow:
+    0 0 8px rgba(255, 45, 85, 0.85),
+    0 0 20px rgba(225, 29, 72, 0.52);
+}
+
+.web-prose h1 {
+  font-size: 1.3rem;
+}
+
+.web-prose h2 {
+  font-size: 1.12rem;
+}
+
+.web-prose h3 {
+  font-size: 1rem;
+}
+
+.web-prose ul,
+.web-prose ol {
+  margin-top: 0.4rem;
+  margin-bottom: 0.95rem;
+  padding-left: 1.4rem;
+}
+
+.web-prose ul {
+  list-style-type: disc;
+}
+
+.web-prose ol {
+  list-style-type: decimal;
+}
+
+.web-prose li {
+  margin-bottom: 0.32rem;
+}
+
+.web-prose li::marker {
+  color: #ff3b5c;
+}
+
+.web-prose strong {
+  color: #ffdae3;
+  font-weight: 600;
+  text-shadow:
+    0 0 8px rgba(255, 45, 85, 0.9),
+    0 0 18px rgba(225, 29, 72, 0.55);
+}
+
+.web-prose a {
+  color: #f5be6b;
+  text-decoration: underline;
+  text-decoration-color: rgba(245, 190, 107, 0.4);
+  text-underline-offset: 3px;
+  text-shadow: none;
+  transition: text-decoration-color 150ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.web-prose a:hover {
+  text-decoration-color: #f5be6b;
+}
+
+.web-prose blockquote {
+  margin: 0.9rem 0;
+  padding: 0.65rem 1rem;
+  border: 1px solid rgba(214, 220, 229, 0.12);
+  border-radius: 0.5rem;
+  background: rgba(255, 255, 255, 0.025);
+  color: #c5cedb;
+  text-shadow: none;
+}
+
+.web-prose hr {
+  border: 0;
+  border-top: 1px solid rgba(214, 220, 229, 0.12);
+  margin: 1.2rem 0;
+}
+
+.web-prose table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0.9rem 0;
+  font-size: 0.875rem;
+}
+
+.web-prose th,
+.web-prose td {
+  text-align: left;
+  padding: 0.55rem 0.7rem;
+  border-bottom: 1px solid rgba(214, 220, 229, 0.1);
+}
+
+.web-prose th {
+  font-family: var(--font-display);
+  font-weight: 600;
+  color: #f1f5f9;
+  border-bottom-color: rgba(214, 220, 229, 0.22);
+}
+
+.web-prose code:not(pre code) {
+  font-family: var(--font-mono);
+  font-size: 0.86em;
+  background: rgba(255, 45, 85, 0.14);
+  border: 1px solid rgba(255, 45, 85, 0.3);
+  border-radius: 0.3rem;
+  padding: 0.1rem 0.35rem;
+  color: #ff99ad;
+  text-shadow: 0 0 8px rgba(255, 45, 85, 0.72);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .silk-caret,
+  .silk-flow-runner,
+  .silk-weave-in,
+  .spoke-silk-flow,
+  .silk-edge-glide,
+  .web-weave-spinner,
+  .web-weave-dew {
+    animation: none;
+  }
+
+  .web-weave-spoke,
+  .web-weave-inner,
+  .web-weave-outer {
+    animation: none;
+    stroke-dashoffset: 0;
+    opacity: 0.78;
+  }
+}

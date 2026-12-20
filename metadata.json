@@ -1,0 +1,6 @@
+{
+  "name": "Web",
+  "description": "Web is a fast, accurate AI chatbot framed as an interactive living spider web, offering streaming answers, verified web citations, and a radial conversation map.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
