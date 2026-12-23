@@ -70,6 +70,14 @@ import {
   StopwatchModal,
 } from './components/MoreStoreModals.tsx';
 import {
+  MorseCodeModal,
+  PixelArtModal,
+  ReactionTestModal,
+  TextLabModal,
+  TypingTestModal,
+  WaterTrackerModal,
+} from './components/MegaStoreModals.tsx';
+import {
   loadInstalledStoreApps,
   saveInstalledStoreApps,
   type StoreAppId,
@@ -82,6 +90,26 @@ const MODE_STORAGE_KEY = 'web_ai_mode_v1';
 const WEBCHAT_IDENTITY_KEY = 'web_chat_identity_v1';
 const WEBCHAT_SAVED_NAMES_KEY = 'web_chat_saved_names_v1';
 const WEBCHAT_CLIENT_ID_KEY = 'web_chat_client_id_v1';
+const WEBCHAT_UID_KEY = 'web_user_uid_v1';
+
+function loadSavedUid(): string | null {
+  try {
+    const raw = localStorage.getItem(WEBCHAT_UID_KEY);
+    if (typeof raw === 'string' && /^\d{6}$/.test(raw.trim())) return raw.trim();
+  } catch {
+    // Ignore storage errors
+  }
+  return null;
+}
+
+function saveUid(uid: string | undefined): void {
+  if (!uid || !/^\d{6}$/.test(uid)) return;
+  try {
+    localStorage.setItem(WEBCHAT_UID_KEY, uid);
+  } catch {
+    // Ignore storage errors
+  }
+}
 
 function getOrCreateChatClientId(): string {
   try {
@@ -137,10 +165,16 @@ function loadChatIdentity(): WebChatIdentity | null {
       parsed.name.trim().length >= 2 &&
       parsed.token.length >= 16
     ) {
+      const savedUid =
+        typeof parsed.uid === 'string' && /^\d{6}$/.test(parsed.uid)
+          ? parsed.uid
+          : loadSavedUid() || (/^\d{6}$/.test(parsed.key) ? parsed.key : undefined);
+      if (savedUid) saveUid(savedUid);
       return {
         name: parsed.name,
         key: parsed.key,
         token: parsed.token,
+        ...(savedUid ? { uid: savedUid } : {}),
         ...(typeof parsed.email === 'string' && parsed.email ? { email: parsed.email } : {}),
         ...(typeof parsed.googleName === 'string' && parsed.googleName
           ? { googleName: parsed.googleName }
@@ -243,6 +277,7 @@ export default function App() {
 
   const [chatUser, setChatUser] = useState<WebChatIdentity | null>(() => loadChatIdentity());
   const [chatClientId] = useState<string>(() => getOrCreateChatClientId());
+  const provisioningUidRef = useRef(false);
   const [savedAccountNames, setSavedAccountNames] = useState<string[]>(() => {
     const names = loadSavedAccountNames();
     const current = loadChatIdentity();
@@ -272,6 +307,12 @@ export default function App() {
   const [markdownLabOpen, setMarkdownLabOpen] = useState(false);
   const [breathingOpen, setBreathingOpen] = useState(false);
   const [spinWheelOpen, setSpinWheelOpen] = useState(false);
+  const [pixelArtOpen, setPixelArtOpen] = useState(false);
+  const [reactionTestOpen, setReactionTestOpen] = useState(false);
+  const [waterTrackerOpen, setWaterTrackerOpen] = useState(false);
+  const [textLabOpen, setTextLabOpen] = useState(false);
+  const [typingTestOpen, setTypingTestOpen] = useState(false);
+  const [morseCodeOpen, setMorseCodeOpen] = useState(false);
   const [nameGateOpen, setNameGateOpen] = useState(false);
   const [nameResetOpen, setNameResetOpen] = useState(false);
   const [clockHubOpen, setClockHubOpen] = useState(false);
@@ -487,10 +528,68 @@ export default function App() {
     activePartnerKeyRef.current = activePartnerKey;
   }, [activePartnerKey]);
 
-  // Verify saved WebChat identity on startup so stale sessions return cleanly to login
+  // Automatically assign or verify this user's unique 6-digit UID (always preserving previous UID)
+  const provisionUid = useCallback(
+    async (existingToken?: string, preferredUid?: string) => {
+      if (provisioningUidRef.current) return;
+      provisioningUidRef.current = true;
+      try {
+        const persistedUid = preferredUid || chatUserRef.current?.uid || loadSavedUid() || undefined;
+        const res = await fetch('/api/webchat/uid', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            ...(existingToken ? { token: existingToken } : {}),
+            ...(chatClientId ? { clientId: chatClientId } : {}),
+            ...(persistedUid ? { preferredUid: persistedUid } : {}),
+          }),
+        });
+        if (!res.ok) return;
+        const data = (await res.json()) as {
+          uid?: string;
+          key?: string;
+          name?: string;
+          token?: string;
+        };
+        if (!data.uid || !data.key || !data.name) return;
+
+        const nextToken = data.token || existingToken;
+        if (!nextToken) return;
+
+        const nextIdentity: WebChatIdentity = {
+          uid: data.uid,
+          key: data.key,
+          name: data.name,
+          token: nextToken,
+        };
+        saveUid(data.uid);
+        setChatUser(nextIdentity);
+        try {
+          localStorage.setItem(WEBCHAT_IDENTITY_KEY, JSON.stringify(nextIdentity));
+        } catch {
+          // Ignore storage quota errors
+        }
+      } catch {
+        // Ignore transient network errors
+      } finally {
+        provisioningUidRef.current = false;
+      }
+    },
+    [chatClientId]
+  );
+
   useEffect(() => {
-    if (!chatUser) return;
     let cancelled = false;
+
+    if (!chatUser?.token || !chatUser?.uid) {
+      void provisionUid(chatUser?.token, chatUser?.uid || loadSavedUid() || undefined);
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    saveUid(chatUser.uid);
+
     fetch('/api/webchat/verify', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -502,42 +601,24 @@ export default function App() {
       .then(async (res) => {
         if (cancelled) return;
         if (res.status === 401) {
-          try {
-            localStorage.removeItem(WEBCHAT_IDENTITY_KEY);
-          } catch {
-            // Ignore
-          }
-          void googleSignOut();
-          setChatUser(null);
+          void provisionUid(chatUser.token, chatUser.uid || loadSavedUid() || undefined);
           return;
         }
         if (res.ok) {
-          const data = (await res.json()) as {
-            name?: string;
-            key?: string;
-            email?: string;
-            googleName?: string;
-            isGoogle?: boolean;
-          };
+          const data = (await res.json()) as { uid?: string; name?: string; key?: string };
           if (
+            data.uid &&
             data.name &&
             data.key &&
-            (data.name !== chatUser.name ||
-              data.key !== chatUser.key ||
-              (typeof data.email === 'string' && data.email !== chatUser.email) ||
-              (typeof data.googleName === 'string' && data.googleName !== chatUser.googleName) ||
-              (typeof data.isGoogle === 'boolean' && data.isGoogle !== chatUser.isGoogle))
+            (data.uid !== chatUser.uid || data.name !== chatUser.name || data.key !== chatUser.key)
           ) {
             const updated: WebChatIdentity = {
               ...chatUser,
+              uid: data.uid,
               name: data.name,
               key: data.key,
-              ...(typeof data.email === 'string' && data.email ? { email: data.email } : {}),
-              ...(typeof data.googleName === 'string' && data.googleName
-                ? { googleName: data.googleName }
-                : {}),
-              ...(typeof data.isGoogle === 'boolean' ? { isGoogle: data.isGoogle } : {}),
             };
+            saveUid(data.uid);
             setChatUser(updated);
             try {
               localStorage.setItem(WEBCHAT_IDENTITY_KEY, JSON.stringify(updated));
@@ -548,13 +629,14 @@ export default function App() {
         }
       })
       .catch(() => {
-        // Keep cached identity during transient offline state
+        // Ignore transient network errors
       });
+
     return () => {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [chatUser?.token]);
+  }, [chatClientId]);
 
   // Persistent real-time WebSocket connection for WebChat messages & presence
   useEffect(() => {
@@ -604,13 +686,9 @@ export default function App() {
           } else if (msg.type === 'auth_error') {
             cancelled = true;
             setChatConnected(false);
-            try {
-              localStorage.removeItem(WEBCHAT_IDENTITY_KEY);
-            } catch {
-              // Ignore
-            }
-            void googleSignOut();
-            setChatUser(null);
+            // Keep the saved UID and silently refresh the session token instead of wiping identity
+            const previousUid = chatUserRef.current?.uid || loadSavedUid() || undefined;
+            void provisionUid(undefined, previousUid);
           } else if (msg.type === 'presence' && Array.isArray(msg.onlineKeys)) {
             setOnlineKeys(new Set(msg.onlineKeys));
           } else if (msg.type === 'user_joined') {
@@ -703,7 +781,7 @@ export default function App() {
         chatWsRef.current = null;
       }
     };
-  }, [chatUser]);
+  }, [chatUser, provisionUid]);
 
   const handleCompleteNameGate = useCallback((identity: WebChatIdentity) => {
     try {
@@ -1523,6 +1601,12 @@ export default function App() {
     else if (id === 'spin-wheel') setSpinWheelOpen(false);
     else if (id === 'web-games') setGamesOpen(false);
     else if (id === 'beat-maker') setBeatMakerOpen(false);
+    else if (id === 'pixel-art') setPixelArtOpen(false);
+    else if (id === 'reaction-test') setReactionTestOpen(false);
+    else if (id === 'water-tracker') setWaterTrackerOpen(false);
+    else if (id === 'text-lab') setTextLabOpen(false);
+    else if (id === 'typing-test') setTypingTestOpen(false);
+    else if (id === 'morse-code') setMorseCodeOpen(false);
     else if (id === 'translator') setTranslatorOpen(false);
     else if (id === 'calculator') setCalcOpen(false);
     else if (id === 'quiz') setQuizOpen(false);
@@ -1552,6 +1636,12 @@ export default function App() {
     else if (id === 'spin-wheel') setSpinWheelOpen(true);
     else if (id === 'web-games') setGamesOpen(true);
     else if (id === 'beat-maker') setBeatMakerOpen(true);
+    else if (id === 'pixel-art') setPixelArtOpen(true);
+    else if (id === 'reaction-test') setReactionTestOpen(true);
+    else if (id === 'water-tracker') setWaterTrackerOpen(true);
+    else if (id === 'text-lab') setTextLabOpen(true);
+    else if (id === 'typing-test') setTypingTestOpen(true);
+    else if (id === 'morse-code') setMorseCodeOpen(true);
     else if (id === 'translator') setTranslatorOpen(true);
     else if (id === 'calculator') setCalcOpen(true);
     else if (id === 'quiz') setQuizOpen(true);
@@ -1749,7 +1839,7 @@ export default function App() {
                 </h1>
                 {chatUser && (
                   <p className="mt-1 font-mono text-xs font-semibold tracking-wider text-[#F5BE6B] sm:text-sm">
-                    {chatUser.name}
+                    UID {chatUser.uid || chatUser.key}
                   </p>
                 )}
               </div>
@@ -1936,20 +2026,8 @@ export default function App() {
                   Close
                 </button>
               </div>
-              <div className="my-auto flex flex-col items-center gap-4 text-center">
-                <p className="max-w-xs text-sm leading-relaxed text-[#CBD5E1]">
-                  Log in with your Google account to start chatting in Web chat.
-                </p>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setWebChatOpen(false);
-                    setNameGateOpen(true);
-                  }}
-                  className="cursor-pointer rounded-xl bg-[#FF2D55] px-5 py-2.5 text-sm font-semibold text-white shadow-[0_0_20px_-4px_rgba(255,45,85,0.7)] transition-colors hover:bg-[#FF3B5C]"
-                >
-                  Log in Web chat
-                </button>
+              <div className="my-auto flex flex-col items-center gap-3 text-center">
+                <p className="text-sm text-[#CBD5E1]">Assigning your unique UID code…</p>
               </div>
             </aside>
           </div>
@@ -1957,14 +2035,6 @@ export default function App() {
       )}
 
       {showIntro && <SpiderIntroSplash onContinue={() => setShowIntro(false)} />}
-      {!showIntro && nameGateOpen && (
-        <NameGateScreen
-          onComplete={handleCompleteNameGate}
-          onClose={() => setNameGateOpen(false)}
-          savedNames={savedAccountNames}
-          clientId={chatClientId}
-        />
-      )}
       {!showIntro && chatUser && nameResetOpen && (
         <NameResetScreen
           identity={chatUser}
@@ -2069,6 +2139,12 @@ export default function App() {
       <BreathingModal open={breathingOpen} onClose={() => setBreathingOpen(false)} />
       <SpinWheelModal open={spinWheelOpen} onClose={() => setSpinWheelOpen(false)} />
       <BeatMakerModal open={beatMakerOpen} onClose={() => setBeatMakerOpen(false)} />
+      <PixelArtModal open={pixelArtOpen} onClose={() => setPixelArtOpen(false)} />
+      <ReactionTestModal open={reactionTestOpen} onClose={() => setReactionTestOpen(false)} />
+      <WaterTrackerModal open={waterTrackerOpen} onClose={() => setWaterTrackerOpen(false)} />
+      <TextLabModal open={textLabOpen} onClose={() => setTextLabOpen(false)} />
+      <TypingTestModal open={typingTestOpen} onClose={() => setTypingTestOpen(false)} />
+      <MorseCodeModal open={morseCodeOpen} onClose={() => setMorseCodeOpen(false)} />
 
       <SpiderJumpscare
         active={jumpscareActive}

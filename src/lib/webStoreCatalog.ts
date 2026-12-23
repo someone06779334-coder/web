@@ -19,6 +19,12 @@ export type StoreAppId =
   | 'spin-wheel'
   | 'web-games'
   | 'beat-maker'
+  | 'pixel-art'
+  | 'reaction-test'
+  | 'water-tracker'
+  | 'typing-test'
+  | 'text-lab'
+  | 'morse-code'
   | 'translator'
   | 'calculator'
   | 'quiz';
@@ -58,9 +64,9 @@ export const STORE_APPS: StoreAppMeta[] = [
   {
     id: 'web-chat',
     name: 'Web chat',
-    tagline: 'Live Google-verified private messaging',
+    tagline: 'Instant messaging by unique 6-digit UID',
     description:
-      'Real-time private chat powered by Google account login and exact-name lookup.',
+      'No sign-in required. Every user gets a unique 6-digit UID code—share yours or enter a friend’s UID to chat live in real time.',
     category: 'communication',
     version: '3.0',
     sizeLabel: '820 KB',
@@ -279,6 +285,78 @@ export const STORE_APPS: StoreAppMeta[] = [
     version: '1.0',
     sizeLabel: '420 KB',
     accent: 'crimson',
+    badge: 'New',
+  },
+  {
+    id: 'pixel-art',
+    name: 'Pixel Art',
+    tagline: '16×16 retro sprite editor & PNG export',
+    description:
+      'Paint pixel art sprites with custom colors, eraser, mirror mode, optional grid, auto-save, and crisp scaled PNG export.',
+    category: 'creative',
+    version: '1.0',
+    sizeLabel: '330 KB',
+    accent: 'cyan',
+    badge: 'New',
+  },
+  {
+    id: 'reaction-test',
+    name: 'Reaction Test',
+    tagline: 'Test your reflex speed in milliseconds',
+    description:
+      'Tap the moment the screen flashes green. Tracks your best reflex time, recent runs, average score, and reflex rank.',
+    category: 'creative',
+    version: '1.0',
+    sizeLabel: '180 KB',
+    accent: 'crimson',
+    badge: 'New',
+  },
+  {
+    id: 'water-tracker',
+    name: 'Water Tracker',
+    tagline: 'Daily hydration ring & quick-log cups',
+    description:
+      'Log glasses of water with one tap toward your custom daily goal, complete with a glowing progress ring saved locally.',
+    category: 'productivity',
+    version: '1.0',
+    sizeLabel: '210 KB',
+    accent: 'cyan',
+    badge: 'New',
+  },
+  {
+    id: 'text-lab',
+    name: 'Text Lab',
+    tagline: 'Word stats & instant case/text tools',
+    description:
+      'Inspect word, character, sentence, and read-time stats while transforming text to UPPER, lower, Title Case, reversed, or deduplicated.',
+    category: 'productivity',
+    version: '1.0',
+    sizeLabel: '200 KB',
+    accent: 'emerald',
+    badge: 'New',
+  },
+  {
+    id: 'typing-test',
+    name: 'Typing Speed',
+    tagline: 'Live WPM & accuracy typing trainer',
+    description:
+      'Race through curated sentences with real-time green/red character feedback, live WPM, accuracy %, and personal best tracking.',
+    category: 'tools',
+    version: '1.0',
+    sizeLabel: '240 KB',
+    accent: 'gold',
+    badge: 'New',
+  },
+  {
+    id: 'morse-code',
+    name: 'Morse Lab',
+    tagline: 'Text ↔ Morse translator with audio lamp',
+    description:
+      'Convert text to Morse code and back instantly, then play authentic dot-dash Web Audio tones alongside a flashing signal lamp.',
+    category: 'tools',
+    version: '1.0',
+    sizeLabel: '220 KB',
+    accent: 'violet',
     badge: 'New',
   },
   {

@@ -9,11 +9,14 @@ import {
   Dices,
   Disc3,
   Download,
+  Droplets,
   Drum,
   FileText,
   Gamepad2,
+  Grid2X2,
   HelpCircle,
   KeyRound,
+  Keyboard,
   Languages,
   Layers,
   Loader2,
@@ -22,15 +25,18 @@ import {
   Palette,
   PenTool,
   Play,
+  Radio,
   Search,
   StickyNote,
   Store,
   Timer,
   Trash2,
+  Type,
   Volume2,
   Watch,
   Wind,
   X,
+  Zap,
 } from 'lucide-react';
 import {
   STORE_APPS,
@@ -135,6 +141,18 @@ function renderAppIcon(id: StoreAppId, className = 'h-5 w-5') {
       return <Gamepad2 className={className} />;
     case 'beat-maker':
       return <Drum className={className} />;
+    case 'pixel-art':
+      return <Grid2X2 className={className} />;
+    case 'reaction-test':
+      return <Zap className={className} />;
+    case 'water-tracker':
+      return <Droplets className={className} />;
+    case 'text-lab':
+      return <Type className={className} />;
+    case 'typing-test':
+      return <Keyboard className={className} />;
+    case 'morse-code':
+      return <Radio className={className} />;
     case 'translator':
       return <Languages className={className} />;
     case 'calculator':

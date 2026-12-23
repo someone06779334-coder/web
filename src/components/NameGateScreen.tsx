@@ -6,6 +6,7 @@ export interface WebChatIdentity {
   name: string;
   key: string;
   token: string;
+  uid?: string;
   email?: string;
   googleName?: string;
   isGoogle?: boolean;

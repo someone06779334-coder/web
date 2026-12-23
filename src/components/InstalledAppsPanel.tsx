@@ -6,11 +6,14 @@ import {
   CheckSquare,
   Dices,
   Disc3,
+  Droplets,
   Drum,
   FileText,
   Gamepad2,
+  Grid2X2,
   HelpCircle,
   KeyRound,
+  Keyboard,
   Languages,
   Layers,
   LayoutGrid,
@@ -19,14 +22,17 @@ import {
   Palette,
   PenTool,
   Play,
+  Radio,
   StickyNote,
   Store,
   Timer,
   Trash2,
+  Type,
   Volume2,
   Watch,
   Wind,
   X,
+  Zap,
 } from 'lucide-react';
 import { STORE_APPS, type StoreAppId, type StoreAppMeta } from '../lib/webStoreCatalog.ts';
 
@@ -89,6 +95,18 @@ function AppIcon({ id }: { id: StoreAppId }) {
       return <Gamepad2 className={cls} />;
     case 'beat-maker':
       return <Drum className={cls} />;
+    case 'pixel-art':
+      return <Grid2X2 className={cls} />;
+    case 'reaction-test':
+      return <Zap className={cls} />;
+    case 'water-tracker':
+      return <Droplets className={cls} />;
+    case 'text-lab':
+      return <Type className={cls} />;
+    case 'typing-test':
+      return <Keyboard className={cls} />;
+    case 'morse-code':
+      return <Radio className={cls} />;
     case 'translator':
       return <Languages className={cls} />;
     case 'calculator':

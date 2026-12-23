@@ -5,7 +5,8 @@ import {
   Search,
   ArrowLeft,
   Send,
-  LogOut,
+  Copy,
+  Check,
   AlertCircle,
   Loader2,
 } from 'lucide-react';
@@ -23,6 +24,7 @@ export interface WebChatMessage {
 
 export interface DirectoryUser {
   key: string;
+  uid?: string;
   name: string;
   online: boolean;
   lastMessageText: string | null;
@@ -85,10 +87,12 @@ export function WebChatDrawer({
   const [loadingMsgs, setLoadingMsgs] = useState(false);
   const [draft, setDraft] = useState('');
   const [sendError, setSendError] = useState('');
+  const [uidCopied, setUidCopied] = useState(false);
 
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const draftInputRef = useRef<HTMLInputElement | null>(null);
   const typingTimerRef = useRef<number | null>(null);
+  const myUid = identity.uid || identity.key;
 
   const fetchDirectory = async () => {
     setLoadingDir(true);
@@ -230,7 +234,7 @@ export function WebChatDrawer({
       };
       if (!res.ok || !data.key || !data.name) {
         setLookupError(
-          data.error || `No account with the exact Google name "${q}" found.`
+          data.error || `No user with UID "${q}" found.`
         );
         return;
       }
@@ -344,7 +348,7 @@ export function WebChatDrawer({
                         connected ? 'bg-emerald-400' : 'bg-amber-400'
                       }`}
                     />
-                    <span className="truncate">You: {identity.name}</span>
+                    <span className="truncate font-mono text-[#F5BE6B]">UID {myUid}</span>
                   </>
                 )}
               </p>
@@ -355,12 +359,16 @@ export function WebChatDrawer({
             {!partner && (
               <button
                 type="button"
-                onClick={onChangeName}
-                title="Switch Google account"
-                className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-white/12 px-2 py-1 text-[11px] text-[#98A2B3] transition-colors hover:border-[#FF3B5C]/50 hover:text-white"
+                onClick={() => {
+                  void navigator.clipboard?.writeText(myUid);
+                  setUidCopied(true);
+                  window.setTimeout(() => setUidCopied(false), 1500);
+                }}
+                title="Copy your UID"
+                className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-white/12 px-2 py-1 text-[11px] text-[#CBD5E1] transition-colors hover:border-[#E8A33D]/55 hover:text-[#F5BE6B]"
               >
-                <LogOut className="h-3 w-3" />
-                <span>Switch</span>
+                {uidCopied ? <Check className="h-3 w-3 text-emerald-400" /> : <Copy className="h-3 w-3" />}
+                <span>{uidCopied ? 'Copied' : 'Copy UID'}</span>
               </button>
             )}
             <button
@@ -385,7 +393,7 @@ export function WebChatDrawer({
                 htmlFor="webchat-lookup-input"
                 className="mb-1.5 block text-xs font-medium text-[#CBD5E1]"
               >
-                Exact Google account name
+                Friend&apos;s 6-digit UID
               </label>
               <div className="flex items-center gap-2">
                 <div className="relative min-w-0 flex-1">
@@ -398,8 +406,8 @@ export function WebChatDrawer({
                       setTargetInput(e.target.value);
                       if (lookupError) setLookupError('');
                     }}
-                    placeholder="Enter exact Google account name…"
-                    className="w-full rounded-xl border border-white/16 bg-[#090B12] py-2 pr-3 pl-9 text-base text-[#F8FAFC] placeholder:text-[#6B7280] focus:border-[#FF3B5C] focus:outline-none sm:text-xs"
+                    placeholder="Enter 6-digit UID (e.g. 482913)"
+                    className="w-full rounded-xl border border-white/16 bg-[#090B12] py-2 pr-3 pl-9 font-mono text-base text-[#F8FAFC] placeholder:font-sans placeholder:text-[#6B7280] focus:border-[#FF3B5C] focus:outline-none sm:text-xs"
                   />
                 </div>
                 <button
@@ -433,7 +441,7 @@ export function WebChatDrawer({
                 </div>
               ) : directory.length === 0 ? (
                 <p className="px-2 py-6 text-center text-xs leading-relaxed text-[#7E8799]">
-                  Search someone&apos;s exact Google account name above (matching spelling and capitalization) to start chatting.
+                  Share your UID (<span className="font-mono font-semibold text-[#F5BE6B]">{myUid}</span>) or enter someone else&apos;s 6-digit UID above to start chatting.
                 </p>
               ) : (
                 <ul className="space-y-1.5">

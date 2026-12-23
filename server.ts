@@ -1444,6 +1444,7 @@ Rules:
   interface WebChatUser {
     key: string;
     name: string;
+    uid?: string;
     tokenHash: string;
     tokenHashes?: string[];
     clientIdHash?: string;
@@ -1711,6 +1712,126 @@ Rules:
     return { name: fallback, key: fallback.toLowerCase() };
   }
 
+  function generateUniqueUid(): string {
+    const used = new Set<string>();
+    for (const u of Object.values(webChatStore.users)) {
+      if (u.uid) used.add(u.uid);
+      if (/^\d{6}$/.test(u.key)) used.add(u.key);
+    }
+    for (let i = 0; i < 200; i += 1) {
+      const candidate = String(crypto.randomInt(100000, 1000000));
+      if (!used.has(candidate)) return candidate;
+    }
+    return String(100000 + (Date.now() % 900000));
+  }
+
+  function ensureUserUid(user: WebChatUser): string {
+    if (user.uid && /^\d{6}$/.test(user.uid)) return user.uid;
+    if (/^\d{6}$/.test(user.key)) {
+      user.uid = user.key;
+      return user.uid;
+    }
+    user.uid = generateUniqueUid();
+    return user.uid;
+  }
+
+  // Zero-login automatic short UID assignment / resume (preserves previous UID)
+  app.post('/api/webchat/uid', (req: Request, res: Response) => {
+    const body = req.body as {
+      token?: unknown;
+      clientId?: unknown;
+      preferredUid?: unknown;
+    };
+    const existingByToken = body?.token ? authenticateToken(body.token) : null;
+    const rawClientId =
+      typeof body?.clientId === 'string' && body.clientId.trim().length >= 16
+        ? body.clientId.trim()
+        : null;
+    const clientIdHash = rawClientId ? hashToken(rawClientId) : null;
+    const rawPreferredUid =
+      typeof body?.preferredUid === 'string' && /^\d{6}$/.test(body.preferredUid.trim())
+        ? body.preferredUid.trim()
+        : null;
+    const now = Date.now();
+
+    if (existingByToken) {
+      const uid = ensureUserUid(existingByToken);
+      if (clientIdHash && !existingByToken.clientIdHash) {
+        existingByToken.clientIdHash = clientIdHash;
+      }
+      existingByToken.lastSeenAt = now;
+      schedulePersistWebChat();
+      res.json({
+        ok: true,
+        uid,
+        key: existingByToken.key,
+        name: existingByToken.name,
+      });
+      return;
+    }
+
+    // Resume the exact same user by their persistent browser clientId (never rotate UID)
+    if (clientIdHash) {
+      const existingByClient = Object.values(webChatStore.users).find(
+        (u) => typeof u.clientIdHash === 'string' && safeHashEqual(u.clientIdHash, clientIdHash)
+      );
+      if (existingByClient) {
+        const uid = ensureUserUid(existingByClient);
+        const token = crypto.randomBytes(24).toString('hex');
+        const tokenHash = hashToken(token);
+        const prevHashes = Array.isArray(existingByClient.tokenHashes)
+          ? existingByClient.tokenHashes.filter((h) => typeof h === 'string')
+          : [];
+        existingByClient.tokenHashes = [...prevHashes.slice(-9), tokenHash];
+        existingByClient.lastSeenAt = now;
+        persistWebChatStoreNow();
+        res.json({
+          ok: true,
+          uid,
+          key: existingByClient.key,
+          name: existingByClient.name,
+          token,
+        });
+        return;
+      }
+    }
+
+    // Preserve the client's previously assigned UID if unclaimed (e.g. after server restart)
+    const isUidTaken = (candidate: string) =>
+      Object.values(webChatStore.users).some(
+        (u) => u.uid === candidate || u.key === candidate
+      );
+    const uid =
+      rawPreferredUid && !isUidTaken(rawPreferredUid)
+        ? rawPreferredUid
+        : generateUniqueUid();
+
+    const token = crypto.randomBytes(24).toString('hex');
+    const tokenHash = hashToken(token);
+
+    const user: WebChatUser = {
+      key: uid,
+      name: uid,
+      uid,
+      tokenHash,
+      tokenHashes: [tokenHash],
+      ...(clientIdHash ? { clientIdHash } : {}),
+      createdAt: now,
+      lastSeenAt: now,
+    };
+    webChatStore.users[uid] = user;
+    persistWebChatStoreNow();
+    broadcastWebChat({ type: 'user_joined', name: user.name, key: user.key });
+
+    res.status(201).json({
+      ok: true,
+      uid,
+      key: uid,
+      name: uid,
+      token,
+    });
+  });
+
   app.post('/api/webchat/google', async (req: Request, res: Response) => {
     const authHeader = req.headers.authorization;
     const accessToken =
@@ -1930,9 +2051,10 @@ Rules:
     const body = req.body as { token?: unknown; clientId?: unknown };
     const user = authenticateToken(body?.token);
     if (!user) {
-      res.status(401).json({ ok: false, error: 'Session expired. Please log in with Google again.' });
+      res.status(401).json({ ok: false, error: 'Session expired.' });
       return;
     }
+    const uid = ensureUserUid(user);
     if (
       !user.clientIdHash &&
       typeof body?.clientId === 'string' &&
@@ -1944,45 +2066,45 @@ Rules:
     schedulePersistWebChat();
     res.json({
       ok: true,
+      uid,
       name: user.name,
       key: user.key,
-      ...(user.email ? { email: user.email } : {}),
-      ...(user.googleName ? { googleName: user.googleName } : {}),
-      ...(user.googleSub ? { isGoogle: true } : {}),
     });
   });
 
   app.post('/api/webchat/lookup', (req: Request, res: Response) => {
     const caller = getBearerUser(req);
     if (!caller) {
-      res.status(401).json({ error: 'Please log in with Google first.' });
+      res.status(401).json({ error: 'Unable to verify your UID.' });
       return;
     }
     const rawTarget = (req.body as { targetName?: unknown })?.targetName;
-    const exactTarget = typeof rawTarget === 'string' ? rawTarget.trim() : '';
+    const exactTarget = typeof rawTarget === 'string' ? rawTarget.replace(/^#/, '').trim() : '';
     if (!exactTarget) {
-      res.status(400).json({ error: "Enter someone's exact Google account name." });
+      res.status(400).json({ error: 'Enter a 6-digit UID code.' });
       return;
     }
     const target = Object.values(webChatStore.users).find((u) => {
-      const matchName = u.googleName ?? u.name;
-      return matchName === exactTarget;
+      const uUid = ensureUserUid(u);
+      return uUid === exactTarget || u.key === exactTarget.toLowerCase() || u.name === exactTarget;
     });
     if (!target) {
       res.status(404).json({
         found: false,
-        error: `No account with the exact Google name "${exactTarget}" was found. Check spelling and capitalization.`,
+        error: `No user with UID "${exactTarget}" was found. Double-check the 6-digit code.`,
       });
       return;
     }
     if (target.key === caller.key) {
       res.status(400).json({
-        error: "That's your own Google account name! Enter another person's exact Google account name.",
+        error: "That's your own UID! Enter another person's 6-digit UID code.",
       });
       return;
     }
+    const targetUid = ensureUserUid(target);
     res.json({
       found: true,
+      uid: targetUid,
       name: target.name,
       key: target.key,
       online: (socketsByUser.get(target.key)?.size ?? 0) > 0,
@@ -1992,7 +2114,7 @@ Rules:
   app.get('/api/webchat/directory', (req: Request, res: Response) => {
     const caller = getBearerUser(req);
     if (!caller) {
-      res.status(401).json({ error: 'Please log in with Google first.' });
+      res.status(401).json({ error: 'Unable to verify your UID.' });
       return;
     }
     const onlineSet = new Set(getOnlineKeys());
@@ -2005,13 +2127,14 @@ Rules:
       }
     }
 
-    // Only show people the caller has already chatted with so new chats require searching an exact Google account name
     const users = Object.values(webChatStore.users)
       .filter((u) => u.key !== caller.key && lastByPartner.has(u.key))
       .map((u) => {
         const last = lastByPartner.get(u.key);
+        const uid = ensureUserUid(u);
         return {
           key: u.key,
+          uid,
           name: u.name,
           online: onlineSet.has(u.key),
           lastMessageText: last ? last.text : null,
@@ -2027,12 +2150,14 @@ Rules:
   app.get('/api/webchat/messages', (req: Request, res: Response) => {
     const caller = getBearerUser(req);
     if (!caller) {
-      res.status(401).json({ error: 'Please sign in with your name first.' });
+      res.status(401).json({ error: 'Unable to verify your UID.' });
       return;
     }
     const withRaw = typeof req.query.with === 'string' ? req.query.with : '';
-    const partnerKey = withRaw.replace(/\s+/g, ' ').trim().toLowerCase();
-    const partner = webChatStore.users[partnerKey];
+    const partnerKey = withRaw.replace(/^#/, '').replace(/\s+/g, ' ').trim().toLowerCase();
+    const partner =
+      webChatStore.users[partnerKey] ||
+      Object.values(webChatStore.users).find((u) => ensureUserUid(u) === partnerKey);
     if (!partner) {
       res.status(404).json({ error: 'User not found.' });
       return;
@@ -2044,6 +2169,7 @@ Rules:
     res.json({
       partner: {
         key: partner.key,
+        uid: ensureUserUid(partner),
         name: partner.name,
         online: (socketsByUser.get(partner.key)?.size ?? 0) > 0,
       },
@@ -2194,11 +2320,14 @@ Rules:
           }
           return;
         }
-        const target = webChatStore.users[toKey];
+        const cleanTo = rawTo.replace(/^#/, '').replace(/\s+/g, ' ').trim();
+        const target =
+          webChatStore.users[toKey] ||
+          Object.values(webChatStore.users).find((u) => ensureUserUid(u) === cleanTo || u.name === cleanTo);
         if (!target || target.key === authedUser.key) {
           if (clientWs.readyState === WebSocket.OPEN) {
             clientWs.send(
-              JSON.stringify({ type: 'error', message: `User "${rawTo.trim()}" not found.` })
+              JSON.stringify({ type: 'error', message: `UID "${rawTo.trim()}" not found.` })
             );
           }
           return;
