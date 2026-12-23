@@ -434,6 +434,299 @@
   text-shadow: 0 0 8px rgba(255, 45, 85, 0.72);
 }
 
+/* Arcade polish helpers (compositor-only, obsidian-gold-crimson palette) */
+@keyframes gamePopIn {
+  0% {
+    opacity: 0;
+    transform: scale(0.84);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(1.04);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.game-pop-in {
+  animation: gamePopIn 180ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.game-stage {
+  background:
+    radial-gradient(120% 80% at 50% 0%, rgba(232, 163, 61, 0.08) 0%, rgba(10, 12, 18, 0) 58%),
+    radial-gradient(90% 60% at 50% 100%, rgba(255, 45, 85, 0.05) 0%, rgba(10, 12, 18, 0) 60%),
+    #0a0c12;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), inset 0 -12px 28px rgba(0, 0, 0, 0.35);
+}
+
+.arcade-btn-gold {
+  background: linear-gradient(180deg, #f5be6b 0%, #e0962c 100%);
+  color: #090a0f;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 250, 230, 0.55),
+    0 6px 18px -6px rgba(232, 163, 61, 0.55);
+  transition: transform 120ms cubic-bezier(0.16, 1, 0.3, 1), filter 150ms ease, box-shadow 150ms ease;
+}
+
+.arcade-btn-gold:hover:not(:disabled) {
+  filter: brightness(1.08);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 250, 230, 0.65),
+    0 8px 22px -6px rgba(245, 190, 107, 0.68);
+}
+
+.arcade-btn-gold:active:not(:disabled) {
+  transform: translateY(1px) scale(0.98);
+}
+
+.arcade-btn-crimson {
+  background: linear-gradient(180deg, #ff4468 0%, #d91c43 100%);
+  color: #ffffff;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 225, 232, 0.38),
+    0 6px 18px -6px rgba(255, 45, 85, 0.62);
+  transition: transform 120ms cubic-bezier(0.16, 1, 0.3, 1), filter 150ms ease, box-shadow 150ms ease;
+}
+
+.arcade-btn-crimson:hover:not(:disabled) {
+  filter: brightness(1.08);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 225, 232, 0.45),
+    0 8px 22px -6px rgba(255, 59, 92, 0.72);
+}
+
+.arcade-btn-crimson:active:not(:disabled) {
+  transform: translateY(1px) scale(0.98);
+}
+
+/* Clock crack & spider jumpscare animations */
+@keyframes clockCrackHit {
+  0% { transform: translate3d(0, 0, 0) scale(1); }
+  15% { transform: translate3d(-5px, 2px, 0) rotate(-3deg) scale(1.04); }
+  32% { transform: translate3d(5px, -3px, 0) rotate(2.6deg) scale(0.98); }
+  50% { transform: translate3d(-3px, 2px, 0) rotate(-1.6deg) scale(1.01); }
+  70% { transform: translate3d(2px, -1px, 0) rotate(0.8deg) scale(1); }
+  100% { transform: translate3d(0, 0, 0) rotate(0deg) scale(1); }
+}
+
+@keyframes clockWarnTremble {
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(0deg); }
+  20% { transform: translate3d(-2.5px, 1.5px, 0) rotate(-1.4deg); }
+  40% { transform: translate3d(2.5px, -1.5px, 0) rotate(1.5deg); }
+  60% { transform: translate3d(-2px, -1px, 0) rotate(-1deg); }
+  80% { transform: translate3d(2px, 1.5px, 0) rotate(1.2deg); }
+}
+
+@keyframes crackDraw {
+  from { stroke-dashoffset: 1; opacity: 0.4; }
+  to { stroke-dashoffset: 0; opacity: 1; }
+}
+
+@keyframes clockRepairFlash {
+  0% { opacity: 0; transform: scale(0.88); }
+  30% { opacity: 0.9; transform: scale(1.04); }
+  100% { opacity: 0; transform: scale(1.18); }
+}
+
+@keyframes spiderScareBg {
+  0% { opacity: 0; }
+  4% { opacity: 1; }
+  84% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+@keyframes spiderScareStrobe {
+  0% { background-color: rgba(255, 240, 244, 0.96); }
+  5% { background-color: rgba(0, 0, 0, 0.96); }
+  11% { background-color: rgba(190, 6, 38, 0.9); }
+  16% { background-color: rgba(0, 0, 0, 0.94); }
+  22% { background-color: rgba(255, 24, 68, 0.72); }
+  29% { background-color: rgba(0, 0, 0, 0.95); }
+  37% { background-color: rgba(155, 4, 28, 0.65); }
+  46% { background-color: rgba(4, 0, 2, 0.92); }
+  62% { background-color: rgba(120, 4, 22, 0.52); }
+  75% { background-color: rgba(0, 0, 0, 0.94); }
+  100% { background-color: rgba(0, 0, 0, 0.98); }
+}
+
+@keyframes spiderScareFlash {
+  0% { opacity: 1; }
+  8% { opacity: 0.15; }
+  15% { opacity: 0.88; }
+  24% { opacity: 0.08; }
+  34% { opacity: 0.62; }
+  50% { opacity: 0.12; }
+  64% { opacity: 0.42; }
+  100% { opacity: 0; }
+}
+
+@keyframes spiderScareShake {
+  0% { transform: translate3d(0, 0, 0) scale(1); }
+  6% { transform: translate3d(-18px, 12px, 0) rotate(-1.6deg) scale(1.04); }
+  12% { transform: translate3d(20px, -14px, 0) rotate(1.8deg) scale(1.02); }
+  18% { transform: translate3d(-16px, -10px, 0) rotate(-1.2deg) scale(1.05); }
+  25% { transform: translate3d(18px, 14px, 0) rotate(1.5deg) scale(1.03); }
+  33% { transform: translate3d(-14px, 10px, 0) rotate(-1.3deg) scale(1.04); }
+  41% { transform: translate3d(15px, -12px, 0) rotate(1.1deg) scale(1.02); }
+  50% { transform: translate3d(-12px, -8px, 0) rotate(-0.9deg) scale(1.04); }
+  60% { transform: translate3d(10px, 9px, 0) rotate(0.8deg) scale(1.02); }
+  72% { transform: translate3d(-8px, 5px, 0) rotate(-0.5deg) scale(1.03); }
+  84% { transform: translate3d(5px, -4px, 0) rotate(0.3deg) scale(1.01); }
+  100% { transform: translate3d(0, 0, 0) rotate(0deg) scale(1); }
+}
+
+@keyframes spiderScareLunge {
+  0% {
+    opacity: 0;
+    transform: translate3d(var(--scare-ox, 0px), var(--scare-oy, 0px), 0) scale(0.1) rotate(-16deg);
+  }
+  8% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1.28) rotate(5deg);
+  }
+  14% {
+    transform: translate3d(-22px, 14px, 0) scale(1.18) rotate(-4deg);
+  }
+  21% {
+    transform: translate3d(24px, -18px, 0) scale(1.3) rotate(4.2deg);
+  }
+  29% {
+    transform: translate3d(-18px, -12px, 0) scale(1.22) rotate(-3.5deg);
+  }
+  37% {
+    transform: translate3d(20px, 18px, 0) scale(1.34) rotate(3deg);
+  }
+  46% {
+    transform: translate3d(-16px, 12px, 0) scale(1.24) rotate(-2.5deg);
+  }
+  56% {
+    transform: translate3d(14px, -10px, 0) scale(1.38) rotate(2.2deg);
+  }
+  66% {
+    transform: translate3d(-10px, 8px, 0) scale(1.28) rotate(-1.8deg);
+  }
+  78% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1.44) rotate(0.6deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, -24px, 0) scale(1.88) rotate(-4deg);
+  }
+}
+
+@keyframes spiderScareGhost {
+  0%, 100% { opacity: 0; transform: translate3d(0, 0, 0) scale(1.01); }
+  10% { opacity: 0.65; transform: translate3d(-22px, 6px, 0) scale(1.04); }
+  15% { opacity: 0.1; transform: translate3d(18px, -8px, 0) scale(1.02); }
+  22% { opacity: 0.72; transform: translate3d(24px, 4px, 0) scale(1.06); }
+  30% { opacity: 0.08; transform: translate3d(-14px, -6px, 0) scale(1); }
+  44% { opacity: 0.55; transform: translate3d(-20px, 10px, 0) scale(1.05); }
+  58% { opacity: 0.45; transform: translate3d(16px, -6px, 0) scale(1.03); }
+  74% { opacity: 0.3; transform: translate3d(-10px, 4px, 0) scale(1.02); }
+}
+
+@keyframes spiderEyeJitter {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  25% { transform: translate3d(-2px, 1.5px, 0) scale(1.08); }
+  50% { transform: translate3d(2px, -1.5px, 0) scale(0.95); }
+  75% { transform: translate3d(-1px, -2px, 0) scale(1.06); }
+}
+
+@keyframes spiderLegTwitch {
+  0%, 100% { transform: rotate(0deg); }
+  50% { transform: rotate(7.5deg); }
+}
+
+@keyframes spiderFangSnap {
+  0%, 100% { transform: rotate(-4deg) translateY(0) scale(1); }
+  45% { transform: rotate(19deg) translateY(7px) scale(1.08); }
+}
+
+@keyframes spiderSwarmCreep {
+  0% { transform: scale(1.38); opacity: 0.15; }
+  20% { transform: scale(1.08); opacity: 0.92; }
+  78% { transform: scale(0.92); opacity: 0.95; }
+  100% { transform: scale(0.84); opacity: 0; }
+}
+
+.clock-crack-hit {
+  animation: clockCrackHit 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.clock-warn-tremble {
+  animation: clockWarnTremble 120ms linear infinite;
+}
+
+.crack-line-draw {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: crackDraw 220ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.clock-repair-flash {
+  animation: clockRepairFlash 480ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.spider-scare-bg {
+  animation: spiderScareBg 1480ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.spider-scare-strobe {
+  animation: spiderScareStrobe 1480ms steps(1, end) forwards;
+}
+
+.spider-scare-flash {
+  animation: spiderScareFlash 780ms ease-out forwards;
+}
+
+.spider-scare-shake {
+  animation: spiderScareShake 1480ms linear forwards;
+}
+
+.spider-scare-lunge {
+  animation: spiderScareLunge 1480ms cubic-bezier(0.1, 0.92, 0.22, 1) forwards;
+}
+
+.spider-scare-ghost {
+  animation: spiderScareGhost 1480ms steps(2, end) forwards;
+}
+
+.spider-swarm-creep {
+  animation: spiderSwarmCreep 1480ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.spider-eye-jitter {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: spiderEyeJitter 75ms linear infinite;
+}
+
+.spider-leg-twitch-a {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: spiderLegTwitch 72ms ease-in-out infinite;
+}
+
+.spider-leg-twitch-b {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: spiderLegTwitch 64ms ease-in-out infinite reverse;
+}
+
+.spider-fang-snap-l {
+  transform-origin: 184px 208px;
+  animation: spiderFangSnap 92ms ease-in-out infinite;
+}
+
+.spider-fang-snap-r {
+  transform-origin: 216px 208px;
+  animation: spiderFangSnap 92ms ease-in-out infinite reverse;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .silk-caret,
   .silk-flow-runner,
@@ -441,8 +734,27 @@
   .spoke-silk-flow,
   .silk-edge-glide,
   .web-weave-spinner,
-  .web-weave-dew {
+  .web-weave-dew,
+  .game-pop-in,
+  .clock-crack-hit,
+  .clock-warn-tremble,
+  .clock-repair-flash,
+  .spider-scare-lunge,
+  .spider-scare-strobe,
+  .spider-scare-shake,
+  .spider-scare-ghost,
+  .spider-swarm-creep,
+  .spider-eye-jitter,
+  .spider-leg-twitch-a,
+  .spider-leg-twitch-b,
+  .spider-fang-snap-l,
+  .spider-fang-snap-r {
     animation: none;
+  }
+
+  .crack-line-draw {
+    animation: none;
+    stroke-dashoffset: 0;
   }
 
   .web-weave-spoke,

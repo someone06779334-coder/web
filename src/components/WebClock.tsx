@@ -151,18 +151,27 @@ interface WebClockProps {
   onOpenHub?: () => void;
   activeTimerMs?: number | null;
   enabledAlarmsCount?: number;
+  crackLevel?: 0 | 1 | 2;
+  repairFlash?: boolean;
+  onHoverStart?: (center: { x: number; y: number }) => void;
+  onHoverEnd?: () => void;
 }
 
 export function WebClock({
   onOpenHub,
   activeTimerMs = null,
   enabledAlarmsCount = 0,
+  crackLevel = 0,
+  repairFlash = false,
+  onHoverStart,
+  onHoverEnd,
 }: WebClockProps = {}) {
   const [now, setNow] = useState(() => new Date());
   const [countryId, setCountryId] = useState<string>(() => loadSavedCountryId());
   const [menuOpen, setMenuOpen] = useState(false);
   const [search, setSearch] = useState('');
   const wrapperRef = useRef<HTMLDivElement | null>(null);
+  const clockBtnRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
     const id = window.setInterval(() => {
@@ -234,11 +243,27 @@ export function WebClock({
     >
       {/* Circular spider-web clock matching sketch — click to open Stopwatch, Alarms & Timer */}
       <button
+        ref={clockBtnRef}
         type="button"
         onClick={onOpenHub}
+        onPointerEnter={(e) => {
+          if (e.pointerType === 'touch' || !onHoverStart || !clockBtnRef.current) return;
+          const rect = clockBtnRef.current.getBoundingClientRect();
+          onHoverStart({ x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 });
+        }}
+        onPointerLeave={(e) => {
+          if (e.pointerType === 'touch' || !onHoverEnd) return;
+          onHoverEnd();
+        }}
         title="Open Stopwatch, Alarms & Timer"
         aria-label={`Open clock tools (${activeZone.name}: ${digitalLabel} ${secondsLabel}, ${dateLabel})`}
-        className="group relative h-32 w-32 cursor-pointer rounded-full bg-[#0C0E16]/90 shadow-[0_0_40px_-14px_rgba(255,45,85,0.45)] backdrop-blur-sm transition-transform duration-200 hover:scale-[1.03] hover:shadow-[0_0_48px_-10px_rgba(255,45,85,0.7)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF3B5C] sm:h-40 sm:w-40"
+        className={`group relative h-32 w-32 cursor-pointer rounded-full bg-[#0C0E16]/90 backdrop-blur-sm transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF3B5C] sm:h-40 sm:w-40 ${
+          crackLevel === 2
+            ? 'clock-warn-tremble shadow-[0_0_54px_-4px_rgba(255,45,85,0.95)]'
+            : crackLevel === 1
+              ? 'clock-crack-hit shadow-[0_0_46px_-8px_rgba(255,45,85,0.82)]'
+              : 'shadow-[0_0_40px_-14px_rgba(255,45,85,0.45)] hover:scale-[1.03] hover:shadow-[0_0_48px_-10px_rgba(255,45,85,0.7)]'
+        }`}
       >
         <svg viewBox="0 0 160 160" className="h-full w-full" aria-hidden="true">
           {/* Outer circular rim */}
@@ -325,6 +350,64 @@ export function WebClock({
             stroke="#FF2D55"
             strokeWidth="2"
           />
+
+          {/* Glass crack fractures shown on hover until the spider repairs them */}
+          {crackLevel >= 1 && (
+            <g className="pointer-events-none" fill="none" strokeLinecap="round" strokeLinejoin="round">
+              {/* Outer crimson crack glow */}
+              <path
+                pathLength={1}
+                d="M80 74 L66 56 L51 44 L36 27 M66 56 L72 34 L63 14 M86 80 L108 66 L128 58 L149 48 M108 66 L118 89 L136 106 M76 86 L62 104 L42 122 L28 134 M62 104 L82 119 L89 144"
+                stroke="#FF2D55"
+                strokeWidth="3.2"
+                opacity="0.55"
+                className="crack-line-draw"
+              />
+              {/* Crisp fractured glass core */}
+              <path
+                pathLength={1}
+                d="M80 74 L66 56 L51 44 L36 27 M66 56 L72 34 L63 14 M86 80 L108 66 L128 58 L149 48 M108 66 L118 89 L136 106 M76 86 L62 104 L42 122 L28 134 M62 104 L82 119 L89 144"
+                stroke="#F8FAFC"
+                strokeWidth="1.35"
+                opacity="0.92"
+                className="crack-line-draw"
+              />
+            </g>
+          )}
+
+          {/* Extra deep warning fractures when user hovers too long */}
+          {crackLevel >= 2 && (
+            <g className="pointer-events-none" fill="none" strokeLinecap="round" strokeLinejoin="round">
+              <path
+                pathLength={1}
+                d="M80 80 L94 42 L106 16 M80 80 L44 82 L14 78 M80 80 L114 116 L130 132 M51 44 L34 62 M118 89 L99 102 M82 119 L62 138"
+                stroke="#FF3B5C"
+                strokeWidth="3.6"
+                opacity="0.72"
+                className="crack-line-draw"
+              />
+              <path
+                pathLength={1}
+                d="M80 80 L94 42 L106 16 M80 80 L44 82 L14 78 M80 80 L114 116 L130 132 M51 44 L34 62 M118 89 L99 102 M82 119 L62 138"
+                stroke="#FFE4EA"
+                strokeWidth="1.4"
+                className="crack-line-draw"
+              />
+            </g>
+          )}
+
+          {/* Brief silk-seal flash when spider finishes fixing the crack */}
+          {repairFlash && (
+            <circle
+              cx={CENTER}
+              cy={CENTER}
+              r={RIM_RADIUS}
+              fill="none"
+              stroke="#FFE4EA"
+              strokeWidth="4"
+              className="clock-repair-flash"
+            />
+          )}
         </svg>
 
         {/* Digital HH:MMam/pm readout with live seconds preview right below it */}

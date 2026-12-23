@@ -1135,6 +1135,228 @@ async function startServer() {
     }
   });
 
+  app.post('/api/3d-model', async (req: Request, res: Response) => {
+    const body = req.body as { query?: unknown };
+    const query = typeof body?.query === 'string' ? body.query.trim() : '';
+
+    if (!query) {
+      res.status(400).json({ error: 'Please enter something to show in 3D.' });
+      return;
+    }
+    if (query.length > 120) {
+      res.status(400).json({ error: 'Search query is too long (max 120 characters).' });
+      return;
+    }
+    if (!process.env.GEMINI_API_KEY) {
+      res.status(500).json({
+        error: 'GEMINI_API_KEY is not configured yet. Please add it in Settings > Secrets.',
+      });
+      return;
+    }
+
+    const upstreamAbort = new AbortController();
+    res.on('close', () => {
+      if (!res.writableEnded) {
+        upstreamAbort.abort();
+      }
+    });
+
+    const allowedShapes = new Set([
+      'box',
+      'sphere',
+      'cylinder',
+      'cone',
+      'torus',
+      'capsule',
+      'octahedron',
+      'dodecahedron',
+      'icosahedron',
+      'ring',
+    ]);
+    const allowedAnims = new Set(['none', 'spinY', 'spinX', 'spinZ', 'bob', 'pulse']);
+
+    const runBuild = async () => {
+      const requestOptions = {
+        retries: { strategy: 'none' as const },
+        signal: upstreamAbort.signal,
+      } as Parameters<typeof ai.interactions.create>[1];
+
+      return ai.interactions.create(
+        {
+          model: 'gemini-helium',
+          input: `Design a recognizable, richly detailed, well-proportioned 3D model of: "${query}".
+Use 18 to 48 carefully aligned primitive parts so it looks unmistakable from every orbit angle (front, side, top, back).
+Coordinate system: Y is up, front faces +Z, model centered on X=0 Z=0, lowest parts around Y=0.
+Unit primitive base sizes before scale:
+- box: 1x1x1
+- sphere: diameter 1 (radius 0.5)
+- cylinder: diameter 1, height 1 along Y
+- cone: base diameter 1, height 1 along Y (tip at +Y)
+- torus: outer radius ~0.66, lies in XY plane (rotate rot[0]=90 to lay flat on XZ)
+- capsule: radius 0.32, total height ~1.14 along Y
+- octahedron/dodecahedron/icosahedron: radius 0.5
+- ring: thin torus radius 0.5 in XY plane
+Rules:
+- Use realistic, harmonious hex colors (#RRGGBB) with good contrast and PBR metalness/roughness.
+- Attach parts cleanly so wheels touch axles, wings attach to fuselage, limbs attach to torso, roofs sit on walls, etc.
+- Add subtle emissive glow (headlights, eyes, windows, engines, flames, gems, stars) where appropriate.
+- Add subtle anim ("spinY" / "spinX" / "spinZ" / "bob" / "pulse") only on parts that naturally move (rotors, wheels, planets, flames, floating cores).`,
+          system_instruction:
+            'You are a master 3D technical artist composing recognizable low-poly/stylized 3D sculptures strictly from geometric primitives. Output only valid JSON matching the schema.',
+          generation_config: {
+            thinking_level: 'low',
+          },
+          store: false,
+          response_format: {
+            type: 'text',
+            mime_type: 'application/json',
+            schema: {
+              type: 'object',
+              properties: {
+                title: { type: 'string' },
+                description: { type: 'string' },
+                parts: {
+                  type: 'array',
+                  items: {
+                    type: 'object',
+                    properties: {
+                      shape: {
+                        type: 'string',
+                        enum: [
+                          'box',
+                          'sphere',
+                          'cylinder',
+                          'cone',
+                          'torus',
+                          'capsule',
+                          'octahedron',
+                          'dodecahedron',
+                          'icosahedron',
+                          'ring',
+                        ],
+                      },
+                      pos: {
+                        type: 'array',
+                        items: { type: 'number' },
+                      },
+                      rot: {
+                        type: 'array',
+                        items: { type: 'number' },
+                      },
+                      scale: {
+                        type: 'array',
+                        items: { type: 'number' },
+                      },
+                      color: { type: 'string' },
+                      metalness: { type: 'number' },
+                      roughness: { type: 'number' },
+                      emissive: { type: 'string' },
+                      emissiveIntensity: { type: 'number' },
+                      opacity: { type: 'number' },
+                      anim: {
+                        type: 'string',
+                        enum: ['none', 'spinY', 'spinX', 'spinZ', 'bob', 'pulse'],
+                      },
+                    },
+                    required: ['shape', 'pos', 'rot', 'scale', 'color'],
+                  },
+                },
+              },
+              required: ['title', 'description', 'parts'],
+            },
+          },
+        },
+        requestOptions
+      );
+    };
+
+    try {
+      const delays = [350, 900];
+      let interaction: Awaited<ReturnType<typeof runBuild>> | undefined;
+      let lastErr: unknown;
+      for (let i = 0; i <= delays.length; i++) {
+        try {
+          interaction = await runBuild();
+          break;
+        } catch (err) {
+          lastErr = err;
+          if (!upstreamAbort.signal.aborted && i < delays.length && isTransientError(err)) {
+            await sleep(delays[i]);
+            continue;
+          }
+          throw err;
+        }
+      }
+      if (!interaction) throw lastErr;
+
+      const rawOutput = interaction.output_text?.trim() ?? '';
+      const parsed = JSON.parse(rawOutput) as {
+        title?: unknown;
+        description?: unknown;
+        parts?: unknown;
+      };
+
+      if (!Array.isArray(parsed.parts) || parsed.parts.length === 0) {
+        res.status(502).json({ error: 'Could not construct a 3D model for that search. Try another term.' });
+        return;
+      }
+
+      const toVec3 = (raw: unknown, fallback: [number, number, number], min: number, max: number): [number, number, number] => {
+        if (!Array.isArray(raw)) return fallback;
+        return [0, 1, 2].map((i) => {
+          const v = Number(raw[i]);
+          return Number.isFinite(v) ? Math.max(min, Math.min(max, v)) : fallback[i];
+        }) as [number, number, number];
+      };
+
+      const hexOr = (val: unknown, fb: string) =>
+        typeof val === 'string' && /^#[0-9a-fA-F]{6}$/.test(val.trim()) ? val.trim() : fb;
+
+      const parts = parsed.parts
+        .slice(0, 72)
+        .filter((p): p is Record<string, unknown> => Boolean(p) && typeof p === 'object')
+        .map((p) => {
+          const shape = typeof p.shape === 'string' && allowedShapes.has(p.shape) ? p.shape : 'box';
+          const anim = typeof p.anim === 'string' && allowedAnims.has(p.anim) ? p.anim : 'none';
+          const emissive = typeof p.emissive === 'string' && /^#[0-9a-fA-F]{6}$/.test(p.emissive.trim())
+            ? p.emissive.trim()
+            : undefined;
+          return {
+            shape,
+            pos: toVec3(p.pos, [0, 0, 0], -6, 6),
+            rot: toVec3(p.rot, [0, 0, 0], -360, 360),
+            scale: toVec3(p.scale, [1, 1, 1], 0.03, 8),
+            color: hexOr(p.color, '#CBD5E1'),
+            metalness: Number.isFinite(Number(p.metalness)) ? Math.max(0, Math.min(1, Number(p.metalness))) : 0.25,
+            roughness: Number.isFinite(Number(p.roughness)) ? Math.max(0.05, Math.min(1, Number(p.roughness))) : 0.45,
+            ...(emissive ? { emissive } : {}),
+            ...(emissive && Number.isFinite(Number(p.emissiveIntensity))
+              ? { emissiveIntensity: Math.max(0, Math.min(2.5, Number(p.emissiveIntensity))) }
+              : {}),
+            ...(Number.isFinite(Number(p.opacity))
+              ? { opacity: Math.max(0.12, Math.min(1, Number(p.opacity))) }
+              : {}),
+            anim,
+          };
+        });
+
+      res.json({
+        title: typeof parsed.title === 'string' && parsed.title.trim() ? parsed.title.trim().slice(0, 60) : query,
+        description:
+          typeof parsed.description === 'string' ? parsed.description.trim().slice(0, 140) : `3D model of ${query}`,
+        parts,
+      });
+    } catch (err) {
+      if (upstreamAbort.signal.aborted) return;
+      const info = friendlyErrorMessage(err);
+      const status = (err as { status?: number; statusCode?: number })?.status ??
+        (err as { statusCode?: number })?.statusCode;
+      console.error(`[/api/3d-model] ${info.code}${status ? ` (${status})` : ''}: ${info.message}`);
+      const httpStatus = info.code === 'RATE_LIMIT' ? 429 : info.code === 'SERVICE_BUSY' ? 503 : 500;
+      res.status(httpStatus).json({ error: info.message });
+    }
+  });
+
   app.post('/api/transcribe', async (req: Request, res: Response) => {
     const body = req.body as { audioBase64?: unknown; mimeType?: unknown };
     const rawAudio = typeof body?.audioBase64 === 'string' ? body.audioBase64.trim() : '';
@@ -1224,8 +1446,10 @@ async function startServer() {
     name: string;
     tokenHash: string;
     tokenHashes?: string[];
-    passwordHash?: string;
     clientIdHash?: string;
+    email?: string;
+    googleSub?: string;
+    googleName?: string;
     createdAt: number;
     lastSeenAt: number;
   }
@@ -1357,29 +1581,7 @@ async function startServer() {
     return crypto.timingSafeEqual(ba, bb);
   }
 
-  function hashPassword(password: string): string {
-    const salt = crypto.randomBytes(16).toString('hex');
-    const derived = crypto.scryptSync(password, salt, 64).toString('hex');
-    return `${salt}:${derived}`;
-  }
-
-  function verifyPassword(password: string, storedHash: string | undefined): boolean {
-    if (!storedHash || typeof password !== 'string') return false;
-    const parts = storedHash.split(':');
-    if (parts.length !== 2) return false;
-    const [salt, expectedHex] = parts;
-    if (!salt || !expectedHex) return false;
-    try {
-      const derived = crypto.scryptSync(password, salt, 64);
-      const expected = Buffer.from(expectedHex, 'hex');
-      if (derived.length !== expected.length) return false;
-      return crypto.timingSafeEqual(derived, expected);
-    } catch {
-      return false;
-    }
-  }
-
-  // Lightweight in-memory rate limit for password login & change-password routes
+  // Lightweight in-memory rate limit for Google sign-in verification
   const AUTH_RATE_WINDOW_MS = 5 * 60 * 1000;
   const AUTH_MAX_FAILURES = 12;
   const authFailures = new Map<string, { count: number; resetAt: number }>();
@@ -1476,220 +1678,251 @@ async function startServer() {
     }
   }
 
-  app.post('/api/webchat/register', (req: Request, res: Response) => {
-    const body = req.body as {
-      name?: unknown;
-      password?: unknown;
-      clientId?: unknown;
-    };
-    const parsed = normalizeDisplayName(body?.name);
-    if (!parsed.ok) {
-      res.status(400).json({ error: parsed.error });
+  function deriveUniqueGoogleName(displayName: string, email: string): { name: string; key: string } {
+    const emailLocal = email.split('@')[0] || 'WebUser';
+    const rawBase = (displayName || emailLocal)
+      .normalize('NFKD')
+      .replace(/[^\x00-\x7F]/g, '')
+      .replace(/[^A-Za-z0-9 _.-]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    const emailSanitized = emailLocal
+      .replace(/[^A-Za-z0-9 _.-]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+
+    let base = rawBase.length >= 2 ? rawBase : emailSanitized.length >= 2 ? emailSanitized : 'WebUser';
+    base = base.slice(0, 24).trim();
+    if (base.length < 2) base = 'WebUser';
+
+    if (!webChatStore.users[base.toLowerCase()]) {
+      return { name: base, key: base.toLowerCase() };
+    }
+
+    for (let i = 2; i < 999; i += 1) {
+      const suffix = ` ${i}`;
+      const candidate = `${base.slice(0, Math.max(2, 24 - suffix.length)).trim()}${suffix}`;
+      if (!webChatStore.users[candidate.toLowerCase()]) {
+        return { name: candidate, key: candidate.toLowerCase() };
+      }
+    }
+
+    const fallback = `Web-${crypto.randomBytes(3).toString('hex')}`;
+    return { name: fallback, key: fallback.toLowerCase() };
+  }
+
+  app.post('/api/webchat/google', async (req: Request, res: Response) => {
+    const authHeader = req.headers.authorization;
+    const accessToken =
+      typeof authHeader === 'string' && authHeader.startsWith('Bearer ')
+        ? authHeader.slice(7).trim()
+        : '';
+
+    if (!accessToken || accessToken.length < 20) {
+      res.status(401).json({ error: 'Missing Google sign-in token. Please try again.' });
       return;
     }
 
-    const password = typeof body?.password === 'string' ? body.password : '';
-    if (password.length < 4) {
-      res.status(400).json({ error: 'Password must be at least 4 characters.' });
-      return;
-    }
-    if (password.length > 128) {
-      res.status(400).json({ error: 'Password must be 128 characters or fewer.' });
-      return;
-    }
-
-    const existing = webChatStore.users[parsed.key];
-    if (existing) {
-      res.status(409).json({
-        code: 'NAME_TAKEN',
-        error: `"${existing.name}" already exists. Switch to Sign in if it's your account!`,
-      });
-      return;
-    }
-
-    const rawClientId =
-      typeof body?.clientId === 'string' && body.clientId.trim().length >= 16
-        ? body.clientId.trim()
-        : null;
-    const clientIdHash = rawClientId ? hashToken(rawClientId) : null;
-
-    const token = crypto.randomBytes(24).toString('hex');
-    const tokenHash = hashToken(token);
-    const now = Date.now();
-    const user: WebChatUser = {
-      key: parsed.key,
-      name: parsed.name,
-      tokenHash,
-      tokenHashes: [tokenHash],
-      passwordHash: hashPassword(password),
-      ...(clientIdHash ? { clientIdHash } : {}),
-      createdAt: now,
-      lastSeenAt: now,
-    };
-    webChatStore.users[user.key] = user;
-    persistWebChatStoreNow();
-
-    broadcastWebChat({ type: 'user_joined', name: user.name, key: user.key });
-    res.status(201).json({
-      name: user.name,
-      key: user.key,
-      token,
-      hasPassword: true,
-    });
-  });
-
-  app.post('/api/webchat/login', (req: Request, res: Response) => {
-    const body = req.body as {
-      name?: unknown;
-      password?: unknown;
-      clientId?: unknown;
-    };
-    const parsed = normalizeDisplayName(body?.name);
-    if (!parsed.ok) {
-      res.status(400).json({ error: parsed.error });
-      return;
-    }
-    const password = typeof body?.password === 'string' ? body.password : '';
-    if (!password) {
-      res.status(400).json({ error: 'Please enter your password.' });
-      return;
-    }
-
-    const rateKey = `login:${getAuthClientIp(req)}:${parsed.key}`;
+    const rateKey = `google:${getAuthClientIp(req)}`;
     if (isAuthRateLimited(rateKey)) {
-      res.status(429).json({ error: 'Too many attempts. Please wait a few minutes and try again.' });
+      res.status(429).json({ error: 'Too many sign-in attempts. Please wait a few minutes and try again.' });
       return;
     }
 
-    const user = webChatStore.users[parsed.key];
-    if (!user) {
-      res.status(404).json({
-        code: 'USER_NOT_FOUND',
-        error: `No account named "${parsed.name}" exists on this server yet. Switch to Create to make it!`,
+    let profile: {
+      sub?: unknown;
+      email?: unknown;
+      email_verified?: unknown;
+      name?: unknown;
+    };
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 8000);
+    try {
+      const googleRes = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+        headers: { Authorization: `Bearer ${accessToken}` },
+        signal: controller.signal,
       });
+      if (!googleRes.ok) {
+        recordAuthFailure(rateKey);
+        res.status(401).json({ error: 'Google sign-in could not be verified. Please try again.' });
+        return;
+      }
+      profile = (await googleRes.json()) as typeof profile;
+    } catch {
+      res.status(502).json({ error: 'Could not reach Google to verify your account. Please try again.' });
       return;
+    } finally {
+      clearTimeout(timeout);
     }
-    if (!user.passwordHash) {
-      res.status(403).json({
-        error: 'This older account has no password set yet. Switch to Create with a new name or set a password with /res pass.',
-      });
-      return;
-    }
-    if (!verifyPassword(password, user.passwordHash)) {
+
+    const googleSub = typeof profile?.sub === 'string' ? profile.sub.trim() : '';
+    const rawEmail = typeof profile?.email === 'string' ? profile.email.trim().toLowerCase() : '';
+    const emailVerified = profile?.email_verified === true;
+    const displayName = typeof profile?.name === 'string' ? profile.name.trim() : '';
+
+    if (!googleSub || !rawEmail || !emailVerified) {
       recordAuthFailure(rateKey);
-      res.status(401).json({
-        code: 'WRONG_PASSWORD',
-        error: 'Incorrect password for this account. Please check your password and try again.',
+      res.status(403).json({
+        error: 'Your Google account must have a verified email address to sign in.',
       });
       return;
     }
 
     clearAuthFailures(rateKey);
+
+    const rawClientId =
+      typeof (req.body as { clientId?: unknown })?.clientId === 'string' &&
+      (req.body as { clientId: string }).clientId.trim().length >= 16
+        ? (req.body as { clientId: string }).clientId.trim()
+        : null;
+
+    let user =
+      Object.values(webChatStore.users).find((u) => u.googleSub === googleSub) ||
+      Object.values(webChatStore.users).find((u) => u.email?.toLowerCase() === rawEmail) ||
+      null;
+
+    const now = Date.now();
     const token = crypto.randomBytes(24).toString('hex');
     const newTokenHash = hashToken(token);
-    // Keep existing sessions active across reloads/other tabs (cap at 10 recent sessions)
-    const activeHashes = Array.isArray(user.tokenHashes)
-      ? [...user.tokenHashes]
-      : user.tokenHash
-        ? [user.tokenHash]
-        : [];
-    if (!activeHashes.includes(newTokenHash)) {
-      activeHashes.push(newTokenHash);
-    }
-    user.tokenHashes = activeHashes.slice(-10);
-    user.tokenHash = newTokenHash;
-    if (
-      typeof body?.clientId === 'string' &&
-      body.clientId.trim().length >= 16
-    ) {
-      user.clientIdHash = hashToken(body.clientId.trim());
-    }
-    user.lastSeenAt = Date.now();
-    persistWebChatStoreNow();
+    let created = false;
 
-    res.json({
+    if (user) {
+      if (!user.googleSub) user.googleSub = googleSub;
+      if (!user.email) user.email = rawEmail;
+      if (displayName) user.googleName = displayName;
+      else if (!user.googleName) user.googleName = user.name;
+      const activeHashes = Array.isArray(user.tokenHashes)
+        ? [...user.tokenHashes]
+        : user.tokenHash
+          ? [user.tokenHash]
+          : [];
+      if (!activeHashes.includes(newTokenHash)) {
+        activeHashes.push(newTokenHash);
+      }
+      user.tokenHashes = activeHashes.slice(-10);
+      user.tokenHash = newTokenHash;
+      if (rawClientId) user.clientIdHash = hashToken(rawClientId);
+      user.lastSeenAt = now;
+    } else {
+      created = true;
+      const derived = deriveUniqueGoogleName(displayName, rawEmail);
+      user = {
+        key: derived.key,
+        name: derived.name,
+        tokenHash: newTokenHash,
+        tokenHashes: [newTokenHash],
+        email: rawEmail,
+        googleSub,
+        googleName: displayName || derived.name,
+        ...(rawClientId ? { clientIdHash: hashToken(rawClientId) } : {}),
+        createdAt: now,
+        lastSeenAt: now,
+      };
+      webChatStore.users[user.key] = user;
+    }
+
+    persistWebChatStoreNow();
+    if (created) {
+      broadcastWebChat({ type: 'user_joined', name: user.name, key: user.key });
+    }
+
+    res.status(created ? 201 : 200).json({
       name: user.name,
       key: user.key,
       token,
-      hasPassword: true,
+      email: user.email,
+      ...(user.googleName ? { googleName: user.googleName } : {}),
+      isGoogle: true,
     });
   });
 
-  app.post('/api/webchat/change-password', (req: Request, res: Response) => {
+  app.post('/api/webchat/change-name', (req: Request, res: Response) => {
     const user = getBearerUser(req);
     if (!user) {
       res.status(401).json({ error: 'Please sign in first.' });
       return;
     }
 
-    const body = req.body as {
-      currentPassword?: unknown;
-      newPassword?: unknown;
-      revisePassword?: unknown;
-    };
-    const currentPassword = typeof body?.currentPassword === 'string' ? body.currentPassword : '';
-    const newPassword = typeof body?.newPassword === 'string' ? body.newPassword : '';
-    const revisePassword = typeof body?.revisePassword === 'string' ? body.revisePassword : '';
-
-    const rateKey = `chgpass:${getAuthClientIp(req)}:${user.key}`;
-    if (isAuthRateLimited(rateKey)) {
-      res.status(429).json({ error: 'Too many attempts. Please wait a few minutes and try again.' });
+    const body = req.body as { newName?: unknown };
+    const parsed = normalizeDisplayName(body?.newName);
+    if (!parsed.ok) {
+      res.status(400).json({ error: parsed.error });
       return;
     }
 
-    if (user.passwordHash) {
-      if (!currentPassword) {
-        res.status(400).json({ error: 'Please enter your current password.' });
-        return;
-      }
-      if (!verifyPassword(currentPassword, user.passwordHash)) {
-        recordAuthFailure(rateKey);
-        res.status(401).json({ error: 'Current password is incorrect.' });
-        return;
-      }
-    }
-
-    if (newPassword.length < 4) {
-      res.status(400).json({ error: 'New password must be at least 4 characters.' });
-      return;
-    }
-    if (newPassword.length > 128) {
-      res.status(400).json({ error: 'New password must be 128 characters or fewer.' });
-      return;
-    }
-    if (newPassword !== revisePassword) {
-      res.status(400).json({ error: 'New password and revise password do not match.' });
+    if (parsed.key === user.key && parsed.name === user.name) {
+      res.status(400).json({ error: "That's already your current name." });
       return;
     }
 
-    clearAuthFailures(rateKey);
-    user.passwordHash = hashPassword(newPassword);
-    // Rotate session token so any older sessions using the previous password are invalidated
-    const nextToken = crypto.randomBytes(24).toString('hex');
-    const nextHash = hashToken(nextToken);
-    user.tokenHash = nextHash;
-    user.tokenHashes = [nextHash];
-    user.lastSeenAt = Date.now();
-    persistWebChatStoreNow();
+    const existing = webChatStore.users[parsed.key];
+    if (existing && parsed.key !== user.key) {
+      res.status(409).json({
+        code: 'NAME_TAKEN',
+        error: `"${existing.name}" is already taken. Please pick another name.`,
+      });
+      return;
+    }
 
-    const oldSockets = socketsByUser.get(user.key);
-    if (oldSockets) {
-      for (const sock of oldSockets) {
-        try {
-          sock.close();
-        } catch {
-          // Ignore close errors
+    const oldKey = user.key;
+    const newKey = parsed.key;
+    const newName = parsed.name;
+
+    if (oldKey !== newKey) {
+      delete webChatStore.users[oldKey];
+      user.key = newKey;
+      webChatStore.users[newKey] = user;
+
+      // Move active sockets cleanly so presence stays live
+      const activeSockets = socketsByUser.get(oldKey);
+      if (activeSockets) {
+        socketsByUser.delete(oldKey);
+        const existingTarget = socketsByUser.get(newKey);
+        if (existingTarget) {
+          for (const s of activeSockets) existingTarget.add(s);
+        } else {
+          socketsByUser.set(newKey, activeSockets);
         }
       }
-      socketsByUser.delete(user.key);
     }
+
+    user.name = newName;
+    user.lastSeenAt = Date.now();
+
+    // Keep all message history linked to the renamed account
+    for (const msg of webChatStore.messages) {
+      let touched = false;
+      if (msg.fromKey === oldKey) {
+        msg.fromKey = newKey;
+        msg.fromName = newName;
+        touched = true;
+      }
+      if (msg.toKey === oldKey) {
+        msg.toKey = newKey;
+        touched = true;
+      }
+      if (touched) {
+        msg.roomId = makeRoomId(msg.fromKey, msg.toKey);
+      }
+    }
+
+    persistWebChatStoreNow();
+    broadcastWebChat({
+      type: 'user_renamed',
+      oldKey,
+      key: newKey,
+      name: newName,
+    });
+    broadcastWebChat({ type: 'presence', onlineKeys: getOnlineKeys() });
 
     res.json({
       ok: true,
       name: user.name,
       key: user.key,
-      token: nextToken,
-      hasPassword: true,
+      oldKey,
+      ...(user.email ? { email: user.email } : {}),
+      ...(user.googleName ? { googleName: user.googleName } : {}),
+      ...(user.googleSub ? { isGoogle: true } : {}),
     });
   });
 
@@ -1697,7 +1930,7 @@ async function startServer() {
     const body = req.body as { token?: unknown; clientId?: unknown };
     const user = authenticateToken(body?.token);
     if (!user) {
-      res.status(401).json({ ok: false, error: 'Session expired. Please enter your name again.' });
+      res.status(401).json({ ok: false, error: 'Session expired. Please log in with Google again.' });
       return;
     }
     if (
@@ -1713,31 +1946,38 @@ async function startServer() {
       ok: true,
       name: user.name,
       key: user.key,
-      hasPassword: Boolean(user.passwordHash),
+      ...(user.email ? { email: user.email } : {}),
+      ...(user.googleName ? { googleName: user.googleName } : {}),
+      ...(user.googleSub ? { isGoogle: true } : {}),
     });
   });
 
   app.post('/api/webchat/lookup', (req: Request, res: Response) => {
     const caller = getBearerUser(req);
     if (!caller) {
-      res.status(401).json({ error: 'Please sign in with your name first.' });
+      res.status(401).json({ error: 'Please log in with Google first.' });
       return;
     }
     const rawTarget = (req.body as { targetName?: unknown })?.targetName;
-    if (typeof rawTarget !== 'string' || !rawTarget.trim()) {
-      res.status(400).json({ error: 'Enter a name to look up.' });
+    const exactTarget = typeof rawTarget === 'string' ? rawTarget.trim() : '';
+    if (!exactTarget) {
+      res.status(400).json({ error: "Enter someone's exact Google account name." });
       return;
     }
-    const targetKey = rawTarget.replace(/\s+/g, ' ').trim().toLowerCase();
-    if (targetKey === caller.key) {
-      res.status(400).json({ error: "That's your own name! Enter another person's name." });
-      return;
-    }
-    const target = webChatStore.users[targetKey];
+    const target = Object.values(webChatStore.users).find((u) => {
+      const matchName = u.googleName ?? u.name;
+      return matchName === exactTarget;
+    });
     if (!target) {
       res.status(404).json({
         found: false,
-        error: `No one named "${rawTarget.trim()}" has joined Web yet.`,
+        error: `No account with the exact Google name "${exactTarget}" was found. Check spelling and capitalization.`,
+      });
+      return;
+    }
+    if (target.key === caller.key) {
+      res.status(400).json({
+        error: "That's your own Google account name! Enter another person's exact Google account name.",
       });
       return;
     }
@@ -1752,7 +1992,7 @@ async function startServer() {
   app.get('/api/webchat/directory', (req: Request, res: Response) => {
     const caller = getBearerUser(req);
     if (!caller) {
-      res.status(401).json({ error: 'Please sign in with your name first.' });
+      res.status(401).json({ error: 'Please log in with Google first.' });
       return;
     }
     const onlineSet = new Set(getOnlineKeys());
@@ -1765,8 +2005,9 @@ async function startServer() {
       }
     }
 
+    // Only show people the caller has already chatted with so new chats require searching an exact Google account name
     const users = Object.values(webChatStore.users)
-      .filter((u) => u.key !== caller.key)
+      .filter((u) => u.key !== caller.key && lastByPartner.has(u.key))
       .map((u) => {
         const last = lastByPartner.get(u.key);
         return {
@@ -1778,11 +2019,7 @@ async function startServer() {
           lastFromMe: last ? last.fromKey === caller.key : false,
         };
       })
-      .sort((a, b) => {
-        if (b.lastMessageAt !== a.lastMessageAt) return b.lastMessageAt - a.lastMessageAt;
-        if (a.online !== b.online) return a.online ? -1 : 1;
-        return a.name.localeCompare(b.name);
-      });
+      .sort((a, b) => b.lastMessageAt - a.lastMessageAt);
 
     res.json({ users });
   });

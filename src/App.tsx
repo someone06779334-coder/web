@@ -8,7 +8,8 @@ import type {
   ViewMode,
 } from './types.ts';
 import { SpiderWebCanvas } from './components/SpiderWebCanvas.tsx';
-import { RedBlackSpider } from './components/RedBlackSpider.tsx';
+import { RedBlackSpider, type SpiderRepairTarget } from './components/RedBlackSpider.tsx';
+import { SpiderJumpscare } from './components/SpiderJumpscare.tsx';
 import { WebMark } from './components/WebMark.tsx';
 import { ChatThread } from './components/ChatThread.tsx';
 import { RadialWebMap } from './components/RadialWebMap.tsx';
@@ -17,14 +18,14 @@ import { HistoryDrawer } from './components/HistoryDrawer.tsx';
 import { CodesDrawer } from './components/CodesDrawer.tsx';
 import { TranslatorPanel } from './components/TranslatorPanel.tsx';
 import { WebGamesPanel } from './components/WebGamesPanel.tsx';
-import { WorldSpiderMap } from './components/WorldSpiderMap.tsx';
+import { BeatMakerModal } from './components/BeatMakerModal.tsx';
 import { SpiderIntroSplash } from './components/SpiderIntroSplash.tsx';
 import { CalculatorPanel } from './components/CalculatorPanel.tsx';
 import { QuizPanel } from './components/QuizPanel.tsx';
 import { WebClock } from './components/WebClock.tsx';
 import { NameGateScreen, type WebChatIdentity } from './components/NameGateScreen.tsx';
 import { WebChatDrawer, type WebChatMessage } from './components/WebChatDrawer.tsx';
-import { PasswordResetScreen } from './components/PasswordResetScreen.tsx';
+import { NameResetScreen } from './components/NameResetScreen.tsx';
 import {
   ClockHubModal,
   loadAlarms,
@@ -35,7 +36,45 @@ import {
   type ReminderItem,
   type ClockTimerState,
 } from './components/ClockHubModal.tsx';
-import { playClockChime } from './lib/clockAudio.ts';
+import {
+  playClockChime,
+  playClockCrack,
+  playSpiderFixChime,
+  playSpiderWarning,
+  stopSpiderWarning,
+  unlockClockAudio,
+} from './lib/clockAudio.ts';
+import { WebStoreDrawer } from './components/WebStoreDrawer.tsx';
+import { InstalledAppsPanel } from './components/InstalledAppsPanel.tsx';
+import { ThreeDViewModal } from './components/ThreeDViewModal.tsx';
+import {
+  SilkNotesModal,
+  SoundStudioModal,
+  FocusTimerModal,
+  PaletteLabModal,
+} from './components/StoreUtilityModals.tsx';
+import {
+  SketchPadModal,
+  TodoListModal,
+  HabitTrackerModal,
+  UnitConverterModal,
+  PasswordGenModal,
+  DiceCoinModal,
+} from './components/ExtraStoreModals.tsx';
+import {
+  BreathingModal,
+  FlashcardsModal,
+  MarkdownLabModal,
+  PianoSynthModal,
+  SpinWheelModal,
+  StopwatchModal,
+} from './components/MoreStoreModals.tsx';
+import {
+  loadInstalledStoreApps,
+  saveInstalledStoreApps,
+  type StoreAppId,
+} from './lib/webStoreCatalog.ts';
+import { googleSignOut } from './lib/googleAuth.ts';
 import { BellRing } from 'lucide-react';
 
 const STORAGE_KEY = 'web_ai_threads_v1';
@@ -102,7 +141,11 @@ function loadChatIdentity(): WebChatIdentity | null {
         name: parsed.name,
         key: parsed.key,
         token: parsed.token,
-        ...(typeof parsed.hasPassword === 'boolean' ? { hasPassword: parsed.hasPassword } : {}),
+        ...(typeof parsed.email === 'string' && parsed.email ? { email: parsed.email } : {}),
+        ...(typeof parsed.googleName === 'string' && parsed.googleName
+          ? { googleName: parsed.googleName }
+          : {}),
+        ...(parsed.isGoogle === true ? { isGoogle: true } : {}),
       };
     }
   } catch {
@@ -169,16 +212,34 @@ export default function App() {
   const [pulseSignal, setPulseSignal] = useState(0);
   const [tokenPulse, setTokenPulse] = useState(0);
   const [translatorOpen, setTranslatorOpen] = useState(false);
-  const [translatorDismissed, setTranslatorDismissed] = useState(false);
   const [gamesOpen, setGamesOpen] = useState(false);
-  const [gamesDismissed, setGamesDismissed] = useState(false);
-  const [worldMapOpen, setWorldMapOpen] = useState(false);
-  const [worldMapDismissed, setWorldMapDismissed] = useState(false);
+  const [beatMakerOpen, setBeatMakerOpen] = useState(false);
   const [calcOpen, setCalcOpen] = useState(false);
-  const [calcDismissed, setCalcDismissed] = useState(false);
   const [quizOpen, setQuizOpen] = useState(false);
-  const [quizDismissed, setQuizDismissed] = useState(false);
+  const [appsOpen, setAppsOpen] = useState(false);
+  const [appsDismissed, setAppsDismissed] = useState(false);
   const [spiderHidden, setSpiderHidden] = useState(false);
+  const [crackLevel, setCrackLevel] = useState<0 | 1 | 2>(0);
+  const [repairFlash, setRepairFlash] = useState(false);
+  const [repairTarget, setRepairTarget] = useState<SpiderRepairTarget | null>(null);
+  const [spiderAngry, setSpiderAngry] = useState(false);
+  const [jumpscareActive, setJumpscareActive] = useState(false);
+  const [jumpscareOrigin, setJumpscareOrigin] = useState<{ x: number; y: number } | null>(null);
+
+  const repairSeqRef = useRef(0);
+  const crackTimerRef = useRef<number | null>(null);
+  const warnTimerRef = useRef<number | null>(null);
+  const scareTimerRef = useRef<number | null>(null);
+  const flashTimerRef = useRef<number | null>(null);
+  const scareCooldownRef = useRef(0);
+  const isHoveringClockRef = useRef(false);
+  const jumpscareActiveRef = useRef(false);
+  const spiderAngryRef = useRef(false);
+  const crackLevelRef = useRef<0 | 1 | 2>(0);
+  const lastClockCenterRef = useRef<{ x: number; y: number } | null>(null);
+  jumpscareActiveRef.current = jumpscareActive;
+  spiderAngryRef.current = spiderAngry;
+  crackLevelRef.current = crackLevel;
 
   const [chatUser, setChatUser] = useState<WebChatIdentity | null>(() => loadChatIdentity());
   const [chatClientId] = useState<string>(() => getOrCreateChatClientId());
@@ -192,8 +253,27 @@ export default function App() {
   });
   const [directoryVersion, setDirectoryVersion] = useState(0);
   const [webChatOpen, setWebChatOpen] = useState(false);
+  const [webStoreOpen, setWebStoreOpen] = useState(false);
+  const [installedApps, setInstalledApps] = useState<StoreAppId[]>(() => loadInstalledStoreApps());
+  const [threeDViewOpen, setThreeDViewOpen] = useState(false);
+  const [silkNotesOpen, setSilkNotesOpen] = useState(false);
+  const [soundStudioOpen, setSoundStudioOpen] = useState(false);
+  const [focusTimerOpen, setFocusTimerOpen] = useState(false);
+  const [paletteLabOpen, setPaletteLabOpen] = useState(false);
+  const [sketchPadOpen, setSketchPadOpen] = useState(false);
+  const [todoListOpen, setTodoListOpen] = useState(false);
+  const [habitTrackerOpen, setHabitTrackerOpen] = useState(false);
+  const [unitConverterOpen, setUnitConverterOpen] = useState(false);
+  const [passwordGenOpen, setPasswordGenOpen] = useState(false);
+  const [diceCoinOpen, setDiceCoinOpen] = useState(false);
+  const [flashcardsOpen, setFlashcardsOpen] = useState(false);
+  const [pianoSynthOpen, setPianoSynthOpen] = useState(false);
+  const [stopwatchOpen, setStopwatchOpen] = useState(false);
+  const [markdownLabOpen, setMarkdownLabOpen] = useState(false);
+  const [breathingOpen, setBreathingOpen] = useState(false);
+  const [spinWheelOpen, setSpinWheelOpen] = useState(false);
   const [nameGateOpen, setNameGateOpen] = useState(false);
-  const [passwordResetOpen, setPasswordResetOpen] = useState(false);
+  const [nameResetOpen, setNameResetOpen] = useState(false);
   const [clockHubOpen, setClockHubOpen] = useState(false);
   const [alarms, setAlarms] = useState<AlarmItem[]>(() => loadAlarms());
   const [reminders, setReminders] = useState<ReminderItem[]>(() => loadReminders());
@@ -246,47 +326,20 @@ export default function App() {
   const activeThread = threads.find((t) => t.id === activeThreadId) ?? null;
   const messages = activeThread?.messages ?? [];
   const isLanding = messages.length === 0 && viewMode === 'thread';
-  const hasTranslateKeyword = /\btranslate\b/i.test(input);
-  const showTranslator = translatorOpen || (hasTranslateKeyword && !translatorDismissed);
-  const hasGamesKeyword = /\bweb\s+games?\b/i.test(input);
-  const showGames = gamesOpen || (hasGamesKeyword && !gamesDismissed);
-  const hasMapKeyword = /\bmap\b/i.test(input);
-  const showWorldMap = worldMapOpen || (hasMapKeyword && !worldMapDismissed);
-  const hasCalcKeyword = /(?:^|\s)\/ccl\b/i.test(input);
-  const showCalc = calcOpen || (hasCalcKeyword && !calcDismissed);
-  const hasQuizKeyword = /(?:^|\s)\/quiz\b/i.test(input);
-  const showQuiz = quizOpen || (hasQuizKeyword && !quizDismissed);
-  const hasOverlayPanel = showTranslator || showGames || showWorldMap || showCalc || showQuiz;
+  const showTranslator = translatorOpen;
+  const showGames = gamesOpen;
+  const showCalc = calcOpen;
+  const showQuiz = quizOpen;
+  const hasAppsKeyword = /(?:^|\s)\/apps?\b/i.test(input);
+  const showApps = appsOpen || (hasAppsKeyword && !appsDismissed);
+  const hasOverlayPanel =
+    showTranslator || showGames || showCalc || showQuiz || showApps;
 
   useEffect(() => {
-    if (!hasTranslateKeyword && translatorDismissed) {
-      setTranslatorDismissed(false);
+    if (!hasAppsKeyword && appsDismissed) {
+      setAppsDismissed(false);
     }
-  }, [hasTranslateKeyword, translatorDismissed]);
-
-  useEffect(() => {
-    if (!hasGamesKeyword && gamesDismissed) {
-      setGamesDismissed(false);
-    }
-  }, [hasGamesKeyword, gamesDismissed]);
-
-  useEffect(() => {
-    if (!hasMapKeyword && worldMapDismissed) {
-      setWorldMapDismissed(false);
-    }
-  }, [hasMapKeyword, worldMapDismissed]);
-
-  useEffect(() => {
-    if (!hasCalcKeyword && calcDismissed) {
-      setCalcDismissed(false);
-    }
-  }, [hasCalcKeyword, calcDismissed]);
-
-  useEffect(() => {
-    if (!hasQuizKeyword && quizDismissed) {
-      setQuizDismissed(false);
-    }
-  }, [hasQuizKeyword, quizDismissed]);
+  }, [hasAppsKeyword, appsDismissed]);
 
   useEffect(() => {
     if (/\bhat\s*ne\b/i.test(input)) {
@@ -434,7 +487,7 @@ export default function App() {
     activePartnerKeyRef.current = activePartnerKey;
   }, [activePartnerKey]);
 
-  // Verify saved WebChat identity on startup so stale sessions return cleanly to "Who is Webbing ?"
+  // Verify saved WebChat identity on startup so stale sessions return cleanly to login
   useEffect(() => {
     if (!chatUser) return;
     let cancelled = false;
@@ -454,6 +507,7 @@ export default function App() {
           } catch {
             // Ignore
           }
+          void googleSignOut();
           setChatUser(null);
           return;
         }
@@ -461,21 +515,28 @@ export default function App() {
           const data = (await res.json()) as {
             name?: string;
             key?: string;
-            hasPassword?: boolean;
+            email?: string;
+            googleName?: string;
+            isGoogle?: boolean;
           };
           if (
             data.name &&
             data.key &&
             (data.name !== chatUser.name ||
               data.key !== chatUser.key ||
-              (typeof data.hasPassword === 'boolean' &&
-                data.hasPassword !== chatUser.hasPassword))
+              (typeof data.email === 'string' && data.email !== chatUser.email) ||
+              (typeof data.googleName === 'string' && data.googleName !== chatUser.googleName) ||
+              (typeof data.isGoogle === 'boolean' && data.isGoogle !== chatUser.isGoogle))
           ) {
             const updated: WebChatIdentity = {
               ...chatUser,
               name: data.name,
               key: data.key,
-              hasPassword: data.hasPassword,
+              ...(typeof data.email === 'string' && data.email ? { email: data.email } : {}),
+              ...(typeof data.googleName === 'string' && data.googleName
+                ? { googleName: data.googleName }
+                : {}),
+              ...(typeof data.isGoogle === 'boolean' ? { isGoogle: data.isGoogle } : {}),
             };
             setChatUser(updated);
             try {
@@ -527,6 +588,8 @@ export default function App() {
           const msg = JSON.parse(String(event.data)) as {
             type?: string;
             key?: string;
+            oldKey?: string;
+            name?: string;
             onlineKeys?: string[];
             message?: WebChatMessage;
             fromKey?: string;
@@ -546,11 +609,32 @@ export default function App() {
             } catch {
               // Ignore
             }
+            void googleSignOut();
             setChatUser(null);
           } else if (msg.type === 'presence' && Array.isArray(msg.onlineKeys)) {
             setOnlineKeys(new Set(msg.onlineKeys));
           } else if (msg.type === 'user_joined') {
             setDirectoryVersion((v) => v + 1);
+          } else if (
+            msg.type === 'user_renamed' &&
+            typeof msg.oldKey === 'string' &&
+            typeof msg.key === 'string'
+          ) {
+            const oldKey = msg.oldKey;
+            const newKey = msg.key;
+            setDirectoryVersion((v) => v + 1);
+            if (oldKey !== newKey) {
+              setUnreadByKey((prev) => {
+                if (!prev[oldKey]) return prev;
+                const next = { ...prev };
+                next[newKey] = (next[newKey] ?? 0) + next[oldKey];
+                delete next[oldKey];
+                return next;
+              });
+              if (activePartnerKeyRef.current === oldKey) {
+                setActivePartnerKey(newKey);
+              }
+            }
           } else if (msg.type === 'user_removed' && typeof msg.key === 'string') {
             const removedKey = msg.key;
             setDirectoryVersion((v) => v + 1);
@@ -637,35 +721,57 @@ export default function App() {
   const handleChangeChatName = useCallback(() => {
     // Keep existing signed-in account and server accounts intact until the user actually switches
     setWebChatOpen(false);
-    setPasswordResetOpen(false);
+    setNameResetOpen(false);
+    setCodesOpen(false);
+    setHistoryOpen(false);
+    setClockHubOpen(false);
     setNameGateOpen(true);
   }, []);
 
-  const handlePasswordUpdated = useCallback((updated: WebChatIdentity) => {
+  const handleOpenResetName = useCallback(() => {
+    setWebChatOpen(false);
+    setCodesOpen(false);
+    setHistoryOpen(false);
+    setClockHubOpen(false);
+    if (chatUserRef.current) {
+      setNameGateOpen(false);
+      setNameResetOpen(true);
+    } else {
+      setNameResetOpen(false);
+      setNameGateOpen(true);
+    }
+  }, []);
+
+  const handleNameUpdated = useCallback((updated: WebChatIdentity, oldName: string) => {
     try {
       localStorage.setItem(WEBCHAT_IDENTITY_KEY, JSON.stringify(updated));
     } catch {
       // Ignore storage errors
     }
-    setSavedAccountNames(rememberAccountName(updated.name));
+    const nextSaved = [
+      updated.name,
+      ...loadSavedAccountNames().filter(
+        (n) =>
+          n.toLowerCase() !== oldName.toLowerCase() &&
+          n.toLowerCase() !== updated.name.toLowerCase()
+      ),
+    ].slice(0, 12);
+    try {
+      localStorage.setItem(WEBCHAT_SAVED_NAMES_KEY, JSON.stringify(nextSaved));
+    } catch {
+      // Ignore storage errors
+    }
+    setSavedAccountNames(nextSaved);
     setChatUser(updated);
   }, []);
 
   useEffect(() => {
     const trimmed = input.trimEnd();
-    if (/(?:^|\s)\/res\s+name$/i.test(trimmed)) {
+    if (/(?:^|\s)\/\s*res(?:et)?\s*name$/i.test(trimmed)) {
       setInput('');
-      setCodesOpen(false);
-      setHistoryOpen(false);
-      handleChangeChatName();
-    } else if (/(?:^|\s)\/res\s+pass$/i.test(trimmed)) {
-      setInput('');
-      setCodesOpen(false);
-      setHistoryOpen(false);
-      setWebChatOpen(false);
-      setPasswordResetOpen(true);
+      handleOpenResetName();
     }
-  }, [input, handleChangeChatName]);
+  }, [input, handleOpenResetName]);
 
   const handleActivePartnerChange = useCallback((partnerKey: string | null) => {
     setActivePartnerKey(partnerKey);
@@ -695,7 +801,7 @@ export default function App() {
     ws.send(JSON.stringify({ type: 'typing', toKey, isTyping }));
   }, []);
 
-  const totalUnread = Object.values(unreadByKey).reduce((sum, n) => sum + n, 0);
+
 
   // Smooth auto-scroll during streaming when user is near the bottom
   useEffect(() => {
@@ -1031,39 +1137,19 @@ export default function App() {
   const sendMessage = useCallback(
     (overrideText?: string) => {
       const prompt = (overrideText ?? input).trim();
-      if (!prompt || isStreaming) return;
+      if (!prompt) return;
 
-      if (/^translate$/i.test(prompt)) {
-        setTranslatorDismissed(false);
-        setTranslatorOpen(true);
+      if (/^\/?\s*res(?:et)?\s*name$/i.test(prompt)) {
         if (!overrideText) setInput('');
+        handleOpenResetName();
         return;
       }
 
-      if (/^web\s+games?$/i.test(prompt)) {
-        setGamesDismissed(false);
-        setGamesOpen(true);
-        if (!overrideText) setInput('');
-        return;
-      }
+      if (isStreaming) return;
 
-      if (/^(world\s+)?map$/i.test(prompt)) {
-        setWorldMapDismissed(false);
-        setWorldMapOpen(true);
-        if (!overrideText) setInput('');
-        return;
-      }
-
-      if (/^\/ccl$/i.test(prompt)) {
-        setCalcDismissed(false);
-        setCalcOpen(true);
-        if (!overrideText) setInput('');
-        return;
-      }
-
-      if (/^\/quiz$/i.test(prompt)) {
-        setQuizDismissed(false);
-        setQuizOpen(true);
+      if (/^\/apps?$/i.test(prompt)) {
+        setAppsDismissed(false);
+        setAppsOpen(true);
         if (!overrideText) setInput('');
         return;
       }
@@ -1082,23 +1168,6 @@ export default function App() {
         return;
       }
 
-      if (/^\/res\s+name$/i.test(prompt)) {
-        if (!overrideText) setInput('');
-        setCodesOpen(false);
-        setHistoryOpen(false);
-        handleChangeChatName();
-        return;
-      }
-
-      if (/^\/res\s+pass$/i.test(prompt)) {
-        if (!overrideText) setInput('');
-        setCodesOpen(false);
-        setHistoryOpen(false);
-        setWebChatOpen(false);
-        setPasswordResetOpen(true);
-        return;
-      }
-
       const improveMatch = prompt.match(
         /^improve\s+quize?\s+\[?(.+?)\]?\s+and\s+\[?(\d+\s*\/\s*\d+|\d+)\]?$/i
       );
@@ -1107,7 +1176,6 @@ export default function App() {
         const subj = improveMatch[1].trim();
         const score = improveMatch[2].replace(/\s+/g, '');
         setQuizOpen(false);
-        setQuizDismissed(true);
         apiPrompt = `I scored ${score} on a ${subj} quiz. Please help me improve my score:
 1. Briefly encourage me and explain the key ${subj} concepts where learners commonly lose marks at this score.
 2. Give 4 crisp, easy-to-remember tips or memory tricks.
@@ -1170,7 +1238,7 @@ export default function App() {
       setSelectedMapNodeId(assistantMsg.id);
       void runChatRequest(targetThreadId, assistantMsg.id, apiPrompt, priorHistory, mode);
     },
-    [input, isStreaming, mode, activeThreadId, threads, runChatRequest, handleChangeChatName]
+    [input, isStreaming, mode, activeThreadId, threads, runChatRequest, handleOpenResetName]
   );
 
   const handleRetry = useCallback(
@@ -1225,6 +1293,7 @@ export default function App() {
       if (isStreaming) stopStreaming();
       setActiveThreadId(id);
       setSelectedMapNodeId(null);
+      setViewMode('thread');
       shouldStickToBottomRef.current = true;
     },
     [isStreaming, stopStreaming]
@@ -1252,33 +1321,30 @@ export default function App() {
 
   const handleCloseTranslator = useCallback(() => {
     setTranslatorOpen(false);
-    setTranslatorDismissed(/\btranslate\b/i.test(input));
-  }, [input]);
+  }, []);
 
   const handleCloseGames = useCallback(() => {
     setGamesOpen(false);
-    setGamesDismissed(/\bweb\s+games?\b/i.test(input));
-  }, [input]);
+  }, []);
 
-  const handleCloseWorldMap = useCallback(() => {
-    setWorldMapOpen(false);
-    setWorldMapDismissed(/\bmap\b/i.test(input));
-  }, [input]);
+
 
   const handleCloseCalc = useCallback(() => {
     setCalcOpen(false);
-    setCalcDismissed(/(?:^|\s)\/ccl\b/i.test(input));
-  }, [input]);
+  }, []);
 
   const handleCloseQuiz = useCallback(() => {
     setQuizOpen(false);
-    setQuizDismissed(/(?:^|\s)\/quiz\b/i.test(input));
+  }, []);
+
+  const handleCloseApps = useCallback(() => {
+    setAppsOpen(false);
+    setAppsDismissed(/(?:^|\s)\/apps?\b/i.test(input));
   }, [input]);
 
   const handleImproveQuiz = useCallback(
     (subject: string, scoreLabel: string) => {
       setQuizOpen(false);
-      setQuizDismissed(true);
       sendMessage(`IMPROVE QUIZ ${subject} AND ${scoreLabel}`);
     },
     [sendMessage]
@@ -1286,6 +1352,209 @@ export default function App() {
 
   const handleTranslateActivity = useCallback(() => {
     setPulseSignal((n) => n + 1);
+  }, []);
+
+  const clearClockHoverTimers = useCallback(() => {
+    if (crackTimerRef.current !== null) {
+      window.clearTimeout(crackTimerRef.current);
+      crackTimerRef.current = null;
+    }
+    if (warnTimerRef.current !== null) {
+      window.clearTimeout(warnTimerRef.current);
+      warnTimerRef.current = null;
+    }
+    if (scareTimerRef.current !== null) {
+      window.clearTimeout(scareTimerRef.current);
+      scareTimerRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => {
+    const handleUnlock = () => {
+      unlockClockAudio();
+      window.removeEventListener('pointerdown', handleUnlock);
+      window.removeEventListener('keydown', handleUnlock);
+    };
+    window.addEventListener('pointerdown', handleUnlock, { passive: true });
+    window.addEventListener('keydown', handleUnlock, { passive: true });
+    return () => {
+      window.removeEventListener('pointerdown', handleUnlock);
+      window.removeEventListener('keydown', handleUnlock);
+      clearClockHoverTimers();
+      stopSpiderWarning();
+      if (flashTimerRef.current !== null) {
+        window.clearTimeout(flashTimerRef.current);
+        flashTimerRef.current = null;
+      }
+    };
+  }, [clearClockHoverTimers]);
+
+  const handleClockHoverStart = useCallback(
+    (center: { x: number; y: number }) => {
+      if (jumpscareActiveRef.current || Date.now() < scareCooldownRef.current) return;
+      clearClockHoverTimers();
+      isHoveringClockRef.current = true;
+      lastClockCenterRef.current = center;
+      setSpiderAngry(false);
+
+      // Only crack after continuously hovering for 3.5 seconds
+      crackTimerRef.current = window.setTimeout(() => {
+        if (!isHoveringClockRef.current || jumpscareActiveRef.current) return;
+        const anchor = lastClockCenterRef.current ?? center;
+        setCrackLevel(1);
+        playClockCrack();
+        repairSeqRef.current += 1;
+        setRepairTarget({ x: anchor.x, y: anchor.y, seq: repairSeqRef.current });
+      }, 3500);
+
+      warnTimerRef.current = window.setTimeout(() => {
+        if (!isHoveringClockRef.current || jumpscareActiveRef.current) return;
+        setCrackLevel(2);
+        setSpiderAngry(true);
+        playClockCrack(true);
+        playSpiderWarning();
+        const anchor = lastClockCenterRef.current ?? center;
+        repairSeqRef.current += 1;
+        setRepairTarget({ x: anchor.x, y: anchor.y, seq: repairSeqRef.current });
+      }, 5800);
+
+      scareTimerRef.current = window.setTimeout(() => {
+        if (!isHoveringClockRef.current || jumpscareActiveRef.current) return;
+        stopSpiderWarning();
+        scareCooldownRef.current = Date.now() + 6500;
+        isHoveringClockRef.current = false;
+        setSpiderAngry(false);
+        setRepairTarget(null);
+        setJumpscareOrigin(lastClockCenterRef.current ?? center);
+        setJumpscareActive(true);
+      }, 7300);
+    },
+    [clearClockHoverTimers]
+  );
+
+  const handleClockHoverEnd = useCallback(() => {
+    isHoveringClockRef.current = false;
+    clearClockHoverTimers();
+    stopSpiderWarning();
+    const wasAngry = spiderAngryRef.current || crackLevelRef.current === 2;
+    setSpiderAngry(false);
+    if (wasAngry && lastClockCenterRef.current) {
+      // Let the spider calm down and stitch up the deep cracks
+      repairSeqRef.current += 1;
+      setRepairTarget({
+        x: lastClockCenterRef.current.x,
+        y: lastClockCenterRef.current.y,
+        seq: repairSeqRef.current,
+      });
+    }
+  }, [clearClockHoverTimers]);
+
+  const handleClockRepairComplete = useCallback(() => {
+    playSpiderFixChime();
+    setRepairFlash(true);
+    if (flashTimerRef.current !== null) {
+      window.clearTimeout(flashTimerRef.current);
+    }
+    flashTimerRef.current = window.setTimeout(() => {
+      setRepairFlash(false);
+      flashTimerRef.current = null;
+    }, 480);
+
+    if (!spiderAngryRef.current) {
+      setCrackLevel(0);
+    }
+    if (!isHoveringClockRef.current) {
+      setRepairTarget(null);
+    }
+  }, []);
+
+  const handleOpenClockHub = useCallback(() => {
+    clearClockHoverTimers();
+    stopSpiderWarning();
+    isHoveringClockRef.current = false;
+    setSpiderAngry(false);
+    setCrackLevel(0);
+    setRepairTarget(null);
+    setClockHubOpen(true);
+  }, [clearClockHoverTimers]);
+
+  const handleJumpscareDone = useCallback(() => {
+    clearClockHoverTimers();
+    stopSpiderWarning();
+    isHoveringClockRef.current = false;
+    setJumpscareActive(false);
+    setCrackLevel(0);
+    setSpiderAngry(false);
+    setRepairTarget(null);
+  }, [clearClockHoverTimers]);
+
+  const handleInstallStoreApp = useCallback((id: StoreAppId) => {
+    setInstalledApps((prev) => {
+      if (prev.includes(id)) return prev;
+      const next = [...prev, id];
+      saveInstalledStoreApps(next);
+      return next;
+    });
+  }, []);
+
+  const handleUninstallStoreApp = useCallback((id: StoreAppId) => {
+    setInstalledApps((prev) => {
+      const next = prev.filter((item) => item !== id);
+      saveInstalledStoreApps(next);
+      return next;
+    });
+    if (id === 'web-chat') setWebChatOpen(false);
+    else if (id === '3d-view') setThreeDViewOpen(false);
+    else if (id === 'silk-notes') setSilkNotesOpen(false);
+    else if (id === 'sound-studio') setSoundStudioOpen(false);
+    else if (id === 'focus-timer') setFocusTimerOpen(false);
+    else if (id === 'palette-lab') setPaletteLabOpen(false);
+    else if (id === 'sketch-pad') setSketchPadOpen(false);
+    else if (id === 'todo-list') setTodoListOpen(false);
+    else if (id === 'habit-tracker') setHabitTrackerOpen(false);
+    else if (id === 'unit-converter') setUnitConverterOpen(false);
+    else if (id === 'password-gen') setPasswordGenOpen(false);
+    else if (id === 'dice-coin') setDiceCoinOpen(false);
+    else if (id === 'flashcards') setFlashcardsOpen(false);
+    else if (id === 'piano-synth') setPianoSynthOpen(false);
+    else if (id === 'stopwatch') setStopwatchOpen(false);
+    else if (id === 'markdown-lab') setMarkdownLabOpen(false);
+    else if (id === 'breathing') setBreathingOpen(false);
+    else if (id === 'spin-wheel') setSpinWheelOpen(false);
+    else if (id === 'web-games') setGamesOpen(false);
+    else if (id === 'beat-maker') setBeatMakerOpen(false);
+    else if (id === 'translator') setTranslatorOpen(false);
+    else if (id === 'calculator') setCalcOpen(false);
+    else if (id === 'quiz') setQuizOpen(false);
+  }, []);
+
+  const handleOpenStoreApp = useCallback((id: StoreAppId) => {
+    setWebStoreOpen(false);
+    setAppsOpen(false);
+    setAppsDismissed(true);
+    if (id === 'web-chat') setWebChatOpen(true);
+    else if (id === '3d-view') setThreeDViewOpen(true);
+    else if (id === 'silk-notes') setSilkNotesOpen(true);
+    else if (id === 'sound-studio') setSoundStudioOpen(true);
+    else if (id === 'focus-timer') setFocusTimerOpen(true);
+    else if (id === 'palette-lab') setPaletteLabOpen(true);
+    else if (id === 'sketch-pad') setSketchPadOpen(true);
+    else if (id === 'todo-list') setTodoListOpen(true);
+    else if (id === 'habit-tracker') setHabitTrackerOpen(true);
+    else if (id === 'unit-converter') setUnitConverterOpen(true);
+    else if (id === 'password-gen') setPasswordGenOpen(true);
+    else if (id === 'dice-coin') setDiceCoinOpen(true);
+    else if (id === 'flashcards') setFlashcardsOpen(true);
+    else if (id === 'piano-synth') setPianoSynthOpen(true);
+    else if (id === 'stopwatch') setStopwatchOpen(true);
+    else if (id === 'markdown-lab') setMarkdownLabOpen(true);
+    else if (id === 'breathing') setBreathingOpen(true);
+    else if (id === 'spin-wheel') setSpinWheelOpen(true);
+    else if (id === 'web-games') setGamesOpen(true);
+    else if (id === 'beat-maker') setBeatMakerOpen(true);
+    else if (id === 'translator') setTranslatorOpen(true);
+    else if (id === 'calculator') setCalcOpen(true);
+    else if (id === 'quiz') setQuizOpen(true);
   }, []);
 
   // Keyboard shortcuts: Cmd/Ctrl + K starts a fresh chat; Escape dismisses alert/signed-out drawer
@@ -1318,13 +1587,14 @@ export default function App() {
       />
 
       {/* Always-visible articulated red-and-black spider overlay (puffs into red smoke when hidden with "hat ne" / returns on "avi ja") */}
-      {!showWorldMap && (
-        <RedBlackSpider
-          isActive={isStreaming}
-          pulseSignal={pulseSignal}
-          hidden={spiderHidden}
-        />
-      )}
+      <RedBlackSpider
+        isActive={isStreaming}
+        pulseSignal={pulseSignal}
+        hidden={spiderHidden}
+        repairTarget={repairTarget}
+        onRepairComplete={handleClockRepairComplete}
+        angryMode={spiderAngry}
+      />
 
       {/* Top Navigation Bar — responsive 2-row on mobile, single-row 3-zone on sm+ */}
       <header className="relative z-20 flex shrink-0 flex-col border-b border-white/10 bg-[#090A0F]/80 backdrop-blur-md sm:h-14 sm:flex-row sm:items-center sm:justify-between sm:gap-8 sm:px-6">
@@ -1349,7 +1619,7 @@ export default function App() {
           </button>
         </div>
 
-        {/* Zone 2: Clean single-line navigation tabs (Web chat stays directly right of Codes) */}
+        {/* Zone 2: Clean single-line navigation tabs */}
         <nav
           className="no-scrollbar flex w-full items-center justify-between gap-2 overflow-x-auto border-t border-white/8 px-3 py-2 text-xs sm:w-auto sm:justify-center sm:gap-7 sm:overflow-visible sm:border-t-0 sm:px-0 sm:py-0 sm:text-sm"
           aria-label="Workspace views"
@@ -1378,6 +1648,13 @@ export default function App() {
           </button>
           <button
             type="button"
+            onClick={() => setWebStoreOpen(true)}
+            className="cursor-pointer shrink-0 whitespace-nowrap py-1 font-medium text-[#98A2B3] transition-colors hover:text-[#F5BE6B] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#E8A33D]"
+          >
+            Web Store
+          </button>
+          <button
+            type="button"
             onClick={() => setHistoryOpen(true)}
             className="cursor-pointer shrink-0 whitespace-nowrap py-1 font-medium text-[#98A2B3] transition-colors hover:text-[#E8ECF2] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#E8A33D]"
           >
@@ -1389,18 +1666,6 @@ export default function App() {
             className="cursor-pointer shrink-0 whitespace-nowrap py-1 font-medium text-[#98A2B3] transition-colors hover:text-[#F5BE6B] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#E8A33D]"
           >
             Codes
-          </button>
-          <button
-            type="button"
-            onClick={() => setWebChatOpen(true)}
-            className="relative inline-flex cursor-pointer shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-[#FF3B5C]/45 bg-[#200C13]/85 px-2.5 py-1 font-medium text-[#FFE4EA] transition-colors hover:border-[#FF3B5C] hover:bg-[#FF2D55] hover:text-white focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#FF3B5C]"
-          >
-            <span>Web chat</span>
-            {totalUnread > 0 && (
-              <span className="flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#FF2D55] px-1 font-mono text-[10px] font-bold text-white shadow">
-                {totalUnread}
-              </span>
-            )}
           </button>
         </nav>
 
@@ -1430,10 +1695,22 @@ export default function App() {
               />
             </div>
             <div className="shrink-0 border-t border-white/10 bg-[#090A0F]/72 px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] backdrop-blur-md sm:px-6">
-              <div className={`mx-auto ${showWorldMap ? 'max-w-4xl' : 'max-w-3xl'}`}>
+              <div className="mx-auto max-w-3xl">
                 {hasOverlayPanel && (
                   <div className="silk-scroll mb-1 max-h-[62vh] overflow-y-auto pr-1">
-                    {showWorldMap && <WorldSpiderMap onClose={handleCloseWorldMap} />}
+                    {showApps && (
+                      <InstalledAppsPanel
+                        installedIds={installedApps}
+                        onOpenApp={handleOpenStoreApp}
+                        onDeleteApp={handleUninstallStoreApp}
+                        onOpenStore={() => {
+                          setAppsOpen(false);
+                          setAppsDismissed(true);
+                          setWebStoreOpen(true);
+                        }}
+                        onClose={handleCloseApps}
+                      />
+                    )}
                     {showCalc && <CalculatorPanel onClose={handleCloseCalc} />}
                     {showQuiz && (
                       <QuizPanel
@@ -1479,21 +1756,37 @@ export default function App() {
             )}
             <div
               className={`my-auto flex w-full flex-col items-center text-center transition-all duration-300 ${
-                showWorldMap ? 'max-w-4xl' : hasOverlayPanel ? 'max-w-3xl' : 'max-w-2xl'
+                hasOverlayPanel ? 'max-w-3xl' : 'max-w-2xl'
               }`}
             >
               {!hasOverlayPanel && (
                 <div className="relative z-30 mb-6 flex w-full justify-center pt-4 sm:pt-0">
                   <WebClock
-                    onOpenHub={() => setClockHubOpen(true)}
+                    onOpenHub={handleOpenClockHub}
                     activeTimerMs={timerState.remainingMs > 0 ? timerState.remainingMs : null}
                     enabledAlarmsCount={alarms.filter((a) => a.enabled).length}
+                    crackLevel={crackLevel}
+                    repairFlash={repairFlash}
+                    onHoverStart={handleClockHoverStart}
+                    onHoverEnd={handleClockHoverEnd}
                   />
                 </div>
               )}
 
               <div className={`${hasOverlayPanel ? 'mt-0' : 'mt-2'} w-full text-left`}>
-                {showWorldMap && <WorldSpiderMap onClose={handleCloseWorldMap} />}
+                {showApps && (
+                  <InstalledAppsPanel
+                    installedIds={installedApps}
+                    onOpenApp={handleOpenStoreApp}
+                        onDeleteApp={handleUninstallStoreApp}
+                    onOpenStore={() => {
+                      setAppsOpen(false);
+                      setAppsDismissed(true);
+                      setWebStoreOpen(true);
+                    }}
+                    onClose={handleCloseApps}
+                  />
+                )}
                 {showCalc && <CalculatorPanel onClose={handleCloseCalc} />}
                 {showQuiz && (
                   <QuizPanel
@@ -1538,10 +1831,22 @@ export default function App() {
             </div>
 
             <div className="shrink-0 bg-gradient-to-t from-[#090A0F] via-[#090A0F]/92 to-transparent px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-6">
-              <div className={`mx-auto ${showWorldMap ? 'max-w-4xl' : 'max-w-3xl'}`}>
+              <div className="mx-auto max-w-3xl">
                 {hasOverlayPanel && (
                   <div className="silk-scroll mb-1 max-h-[62vh] overflow-y-auto pr-1">
-                    {showWorldMap && <WorldSpiderMap onClose={handleCloseWorldMap} />}
+                    {showApps && (
+                      <InstalledAppsPanel
+                        installedIds={installedApps}
+                        onOpenApp={handleOpenStoreApp}
+                        onDeleteApp={handleUninstallStoreApp}
+                        onOpenStore={() => {
+                          setAppsOpen(false);
+                          setAppsDismissed(true);
+                          setWebStoreOpen(true);
+                        }}
+                        onClose={handleCloseApps}
+                      />
+                    )}
                     {showCalc && <CalculatorPanel onClose={handleCloseCalc} />}
                     {showQuiz && (
                       <QuizPanel
@@ -1633,11 +1938,7 @@ export default function App() {
               </div>
               <div className="my-auto flex flex-col items-center gap-4 text-center">
                 <p className="max-w-xs text-sm leading-relaxed text-[#CBD5E1]">
-                  You aren&apos;t signed in to a Web chat name yet. Type{' '}
-                  <code className="rounded border border-[#FF3B5C]/40 bg-[#1B0D14] px-1.5 py-0.5 font-mono text-xs text-[#FF99AD]">
-                    /res name
-                  </code>{' '}
-                  or tap below to create or sign in to an account.
+                  Log in with your Google account to start chatting in Web chat.
                 </p>
                 <button
                   type="button"
@@ -1647,7 +1948,7 @@ export default function App() {
                   }}
                   className="cursor-pointer rounded-xl bg-[#FF2D55] px-5 py-2.5 text-sm font-semibold text-white shadow-[0_0_20px_-4px_rgba(255,45,85,0.7)] transition-colors hover:bg-[#FF3B5C]"
                 >
-                  Open Who is Webbing ?
+                  Log in Web chat
                 </button>
               </div>
             </aside>
@@ -1664,11 +1965,11 @@ export default function App() {
           clientId={chatClientId}
         />
       )}
-      {!showIntro && chatUser && passwordResetOpen && (
-        <PasswordResetScreen
+      {!showIntro && chatUser && nameResetOpen && (
+        <NameResetScreen
           identity={chatUser}
-          onClose={() => setPasswordResetOpen(false)}
-          onUpdated={handlePasswordUpdated}
+          onClose={() => setNameResetOpen(false)}
+          onUpdated={handleNameUpdated}
         />
       )}
 
@@ -1741,6 +2042,39 @@ export default function App() {
           </div>
         </div>
       )}
+      <WebStoreDrawer
+        open={webStoreOpen}
+        installedIds={installedApps}
+        onClose={() => setWebStoreOpen(false)}
+        onInstall={handleInstallStoreApp}
+        onUninstall={handleUninstallStoreApp}
+        onOpenApp={handleOpenStoreApp}
+      />
+
+      <ThreeDViewModal open={threeDViewOpen} onClose={() => setThreeDViewOpen(false)} />
+      <SilkNotesModal open={silkNotesOpen} onClose={() => setSilkNotesOpen(false)} />
+      <SoundStudioModal open={soundStudioOpen} onClose={() => setSoundStudioOpen(false)} />
+      <FocusTimerModal open={focusTimerOpen} onClose={() => setFocusTimerOpen(false)} />
+      <PaletteLabModal open={paletteLabOpen} onClose={() => setPaletteLabOpen(false)} />
+      <SketchPadModal open={sketchPadOpen} onClose={() => setSketchPadOpen(false)} />
+      <TodoListModal open={todoListOpen} onClose={() => setTodoListOpen(false)} />
+      <HabitTrackerModal open={habitTrackerOpen} onClose={() => setHabitTrackerOpen(false)} />
+      <UnitConverterModal open={unitConverterOpen} onClose={() => setUnitConverterOpen(false)} />
+      <PasswordGenModal open={passwordGenOpen} onClose={() => setPasswordGenOpen(false)} />
+      <DiceCoinModal open={diceCoinOpen} onClose={() => setDiceCoinOpen(false)} />
+      <FlashcardsModal open={flashcardsOpen} onClose={() => setFlashcardsOpen(false)} />
+      <PianoSynthModal open={pianoSynthOpen} onClose={() => setPianoSynthOpen(false)} />
+      <StopwatchModal open={stopwatchOpen} onClose={() => setStopwatchOpen(false)} />
+      <MarkdownLabModal open={markdownLabOpen} onClose={() => setMarkdownLabOpen(false)} />
+      <BreathingModal open={breathingOpen} onClose={() => setBreathingOpen(false)} />
+      <SpinWheelModal open={spinWheelOpen} onClose={() => setSpinWheelOpen(false)} />
+      <BeatMakerModal open={beatMakerOpen} onClose={() => setBeatMakerOpen(false)} />
+
+      <SpiderJumpscare
+        active={jumpscareActive}
+        origin={jumpscareOrigin}
+        onDone={handleJumpscareDone}
+      />
     </div>
   );
 }

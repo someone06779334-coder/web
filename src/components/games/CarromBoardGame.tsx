@@ -451,59 +451,95 @@ export function CarromBoardGame() {
     function drawBoard() {
       if (!ctx) return;
 
-      // Rosewood frame
-      ctx.fillStyle = '#3B1D0E';
+      // Carved rosewood outer frame with subtle bevel gradient
+      const frameGrad = ctx.createLinearGradient(0, 0, BOARD, BOARD);
+      frameGrad.addColorStop(0, '#5A2A14');
+      frameGrad.addColorStop(0.5, '#3A1B0C');
+      frameGrad.addColorStop(1, '#261006');
+      ctx.fillStyle = frameGrad;
       ctx.fillRect(0, 0, BOARD, BOARD);
 
-      ctx.strokeStyle = 'rgba(245, 190, 107, 0.28)';
-      ctx.lineWidth = 2;
-      ctx.strokeRect(WALL - 1, WALL - 1, BOARD - WALL * 2 + 2, BOARD - WALL * 2 + 2);
+      // Subtle outer brass hairline
+      ctx.strokeStyle = 'rgba(245, 190, 107, 0.22)';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(4, 4, BOARD - 8, BOARD - 8);
 
-      // Polished wooden surface
-      const grad = ctx.createRadialGradient(BOARD / 2, BOARD / 2, 20, BOARD / 2, BOARD / 2, 225);
-      grad.addColorStop(0, '#F3DBA8');
-      grad.addColorStop(1, '#DFBE82');
+      // Inner brass inlay around playing surface
+      ctx.strokeStyle = 'rgba(245, 190, 107, 0.45)';
+      ctx.lineWidth = 2.2;
+      ctx.strokeRect(WALL - 1.5, WALL - 1.5, BOARD - WALL * 2 + 3, BOARD - WALL * 2 + 3);
+
+      // Polished warm maple playing surface
+      const grad = ctx.createRadialGradient(BOARD / 2, BOARD / 2, 18, BOARD / 2, BOARD / 2, 240);
+      grad.addColorStop(0, '#F7E3B8');
+      grad.addColorStop(0.65, '#E9CD92');
+      grad.addColorStop(1, '#CFA968');
       ctx.fillStyle = grad;
       ctx.fillRect(WALL, WALL, BOARD - WALL * 2, BOARD - WALL * 2);
+
+      // Delicate wood-grain texture streaks
+      ctx.save();
+      ctx.strokeStyle = 'rgba(120, 74, 24, 0.055)';
+      ctx.lineWidth = 1;
+      for (let y = WALL + 6; y < BOARD - WALL; y += 9) {
+        ctx.beginPath();
+        ctx.moveTo(WALL, y);
+        ctx.bezierCurveTo(BOARD * 0.33, y + ((y % 18) - 9) * 0.28, BOARD * 0.66, y - ((y % 18) - 9) * 0.28, BOARD - WALL, y);
+        ctx.stroke();
+      }
+      ctx.restore();
 
       const cx = BOARD / 2;
       const cy = BOARD / 2;
 
-      // Center circle & rosette star
-      ctx.strokeStyle = 'rgba(120, 32, 24, 0.42)';
-      ctx.lineWidth = 1.6;
+      // Center circle & ornate rosette star
+      ctx.strokeStyle = 'rgba(120, 32, 24, 0.48)';
+      ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.arc(cx, cy, 48, 0, Math.PI * 2);
       ctx.stroke();
 
-      ctx.strokeStyle = 'rgba(180, 30, 50, 0.55)';
-      ctx.lineWidth = 1.2;
+      ctx.strokeStyle = 'rgba(120, 32, 24, 0.24)';
+      ctx.lineWidth = 1;
       ctx.beginPath();
-      ctx.arc(cx, cy, 13, 0, Math.PI * 2);
+      ctx.arc(cx, cy, 43, 0, Math.PI * 2);
       ctx.stroke();
 
-      for (let i = 0; i < 8; i++) {
-        const a = (i * Math.PI) / 4;
+      ctx.fillStyle = 'rgba(180, 30, 50, 0.14)';
+      ctx.beginPath();
+      ctx.arc(cx, cy, 14, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(180, 30, 50, 0.65)';
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+
+      for (let i = 0; i < 12; i++) {
+        const a = (i * Math.PI) / 6;
+        const innerR = i % 2 === 0 ? 14 : 20;
         ctx.beginPath();
-        ctx.moveTo(cx + Math.cos(a) * 13, cy + Math.sin(a) * 13);
-        ctx.lineTo(cx + Math.cos(a) * 46, cy + Math.sin(a) * 46);
-        ctx.strokeStyle = i % 2 === 0 ? 'rgba(180, 30, 50, 0.42)' : 'rgba(60, 30, 14, 0.3)';
+        ctx.moveTo(cx + Math.cos(a) * innerR, cy + Math.sin(a) * innerR);
+        ctx.lineTo(cx + Math.cos(a) * 44, cy + Math.sin(a) * 44);
+        ctx.strokeStyle = i % 2 === 0 ? 'rgba(180, 30, 50, 0.48)' : 'rgba(60, 30, 14, 0.28)';
+        ctx.lineWidth = i % 2 === 0 ? 1.4 : 0.9;
         ctx.stroke();
       }
 
-      // Diagonal corner guides
-      ctx.strokeStyle = 'rgba(60, 30, 14, 0.22)';
-      ctx.lineWidth = 1.2;
+      // Diagonal corner guides with subtle arrowheads
+      ctx.strokeStyle = 'rgba(60, 30, 14, 0.28)';
+      ctx.lineWidth = 1.25;
       const diag = [
-        [62, 62, 134, 134],
-        [BOARD - 62, 62, BOARD - 134, 134],
-        [62, BOARD - 62, 134, BOARD - 134],
-        [BOARD - 62, BOARD - 62, BOARD - 134, BOARD - 134],
+        [60, 60, 134, 134],
+        [BOARD - 60, 60, BOARD - 134, 134],
+        [60, BOARD - 60, 134, BOARD - 134],
+        [BOARD - 60, BOARD - 60, BOARD - 134, BOARD - 134],
       ];
       for (const [x1, y1, x2, y2] of diag) {
         ctx.beginPath();
         ctx.moveTo(x1, y1);
         ctx.lineTo(x2, y2);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(x2, y2, 3.5, 0, Math.PI * 2);
         ctx.stroke();
       }
 
@@ -513,8 +549,12 @@ export function CarromBoardGame() {
         [1, TOP_Y],
       ] as Array<[Player, number]>) {
         const isCurrent = turnRef.current === idx && winnerRef.current === null;
-        ctx.strokeStyle = isCurrent ? 'rgba(200, 30, 60, 0.78)' : 'rgba(56, 28, 12, 0.38)';
-        ctx.lineWidth = isCurrent ? 1.8 : 1.2;
+        if (isCurrent) {
+          ctx.fillStyle = 'rgba(225, 29, 72, 0.08)';
+          ctx.fillRect(BASE_MIN_X, by - 11, BASE_MAX_X - BASE_MIN_X, 22);
+        }
+        ctx.strokeStyle = isCurrent ? 'rgba(200, 30, 60, 0.85)' : 'rgba(56, 28, 12, 0.42)';
+        ctx.lineWidth = isCurrent ? 2 : 1.25;
         ctx.beginPath();
         ctx.moveTo(BASE_MIN_X, by - 11);
         ctx.lineTo(BASE_MAX_X, by - 11);
@@ -525,27 +565,40 @@ export function CarromBoardGame() {
         for (const endX of [BASE_MIN_X, BASE_MAX_X]) {
           ctx.beginPath();
           ctx.arc(endX, by, 11, 0, Math.PI * 2);
-          ctx.fillStyle = isCurrent ? '#E11D48' : '#9B2235';
+          ctx.fillStyle = isCurrent ? '#E11D48' : '#8E2235';
           ctx.fill();
           ctx.strokeStyle = '#3B1D0E';
-          ctx.lineWidth = 1.3;
+          ctx.lineWidth = 1.4;
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(endX, by, 5, 0, Math.PI * 2);
+          ctx.strokeStyle = 'rgba(255, 224, 153, 0.45)';
+          ctx.lineWidth = 1;
           ctx.stroke();
         }
       }
 
-      // 4 corner pockets
+      // 4 beveled corner pockets with deep shadow
       for (const pk of POCKETS) {
         ctx.beginPath();
-        ctx.arc(pk.x, pk.y, POCKET_R + 2, 0, Math.PI * 2);
-        ctx.fillStyle = '#783E1D';
+        ctx.arc(pk.x, pk.y, POCKET_R + 3, 0, Math.PI * 2);
+        ctx.fillStyle = '#5C2C12';
         ctx.fill();
+        ctx.strokeStyle = 'rgba(245, 190, 107, 0.35)';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        const pGrad = ctx.createRadialGradient(pk.x, pk.y, 3, pk.x, pk.y, POCKET_R);
+        pGrad.addColorStop(0, '#040306');
+        pGrad.addColorStop(0.75, '#0F0B10');
+        pGrad.addColorStop(1, '#26181A');
         ctx.beginPath();
         ctx.arc(pk.x, pk.y, POCKET_R, 0, Math.PI * 2);
-        ctx.fillStyle = '#110E12';
+        ctx.fillStyle = pGrad;
         ctx.fill();
       }
 
-      // Aiming preview line
+      // Glowing aiming preview line & power ring
       const striker = piecesRef.current.find((p) => p.kind === 'striker');
       if (striker && !striker.pocketed && draggingRef.current && pullRef.current) {
         const { dx, dy } = pullRef.current;
@@ -554,62 +607,90 @@ export function CarromBoardGame() {
           const ax = -dx / dist;
           const ay = -dy / dist;
           const power = Math.min(1, dist / MAX_PULL);
+
           ctx.save();
-          ctx.setLineDash([5, 6]);
-          ctx.strokeStyle = `rgba(255, 45, 85, ${0.45 + power * 0.5})`;
-          ctx.lineWidth = 2.2;
+          ctx.strokeStyle = `rgba(225, 29, 72, ${0.3 + power * 0.55})`;
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.arc(striker.x, striker.y, striker.r + 5 + power * 8, 0, Math.PI * 2);
+          ctx.stroke();
+
+          ctx.setLineDash([6, 6]);
+          ctx.strokeStyle = `rgba(225, 29, 72, ${0.52 + power * 0.45})`;
+          ctx.lineWidth = 2.4;
           ctx.beginPath();
           ctx.moveTo(striker.x, striker.y);
-          ctx.lineTo(striker.x + ax * (65 + power * 180), striker.y + ay * (65 + power * 180));
+          ctx.lineTo(striker.x + ax * (65 + power * 185), striker.y + ay * (65 + power * 185));
           ctx.stroke();
           ctx.restore();
 
           ctx.beginPath();
-          ctx.arc(striker.x + dx, striker.y + dy, 6, 0, Math.PI * 2);
-          ctx.fillStyle = 'rgba(255, 45, 85, 0.85)';
+          ctx.arc(striker.x + dx, striker.y + dy, 6.5, 0, Math.PI * 2);
+          ctx.fillStyle = '#E11D48';
           ctx.fill();
+          ctx.strokeStyle = '#FFF1F2';
+          ctx.lineWidth = 1.3;
+          ctx.stroke();
         }
       }
 
-      // Coins & striker
+      // 3D-shaded coins & striker with specular crescents
       for (const p of piecesRef.current) {
         if (p.pocketed) continue;
         ctx.beginPath();
-        ctx.arc(p.x + 1.5, p.y + 2.2, p.r, 0, Math.PI * 2);
-        ctx.fillStyle = 'rgba(30, 14, 4, 0.34)';
+        ctx.arc(p.x + 1.8, p.y + 2.8, p.r, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(28, 12, 2, 0.38)';
         ctx.fill();
+
+        const cg = ctx.createRadialGradient(p.x - p.r * 0.32, p.y - p.r * 0.34, 1, p.x, p.y, p.r);
+        if (p.kind === 'white') {
+          cg.addColorStop(0, '#FFFDF5');
+          cg.addColorStop(0.7, '#F2E5C6');
+          cg.addColorStop(1, '#CEB584');
+          ctx.strokeStyle = '#6E512A';
+        } else if (p.kind === 'black') {
+          cg.addColorStop(0, '#4B5563');
+          cg.addColorStop(0.55, '#1F1B26');
+          cg.addColorStop(1, '#0C0A10');
+          ctx.strokeStyle = '#9CA3AF';
+        } else if (p.kind === 'queen') {
+          cg.addColorStop(0, '#FF758F');
+          cg.addColorStop(0.55, '#E11D48');
+          cg.addColorStop(1, '#880E2D');
+          ctx.strokeStyle = '#FFE4E8';
+        } else {
+          cg.addColorStop(0, '#38BDF8');
+          cg.addColorStop(0.45, '#0F172A');
+          cg.addColorStop(1, '#020617');
+          ctx.strokeStyle = '#7DD3FC';
+        }
 
         ctx.beginPath();
         ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-        if (p.kind === 'white') {
-          ctx.fillStyle = '#FAF3E0';
-          ctx.strokeStyle = '#7C5E35';
-        } else if (p.kind === 'black') {
-          ctx.fillStyle = '#1E1B24';
-          ctx.strokeStyle = '#6B7280';
-        } else if (p.kind === 'queen') {
-          ctx.fillStyle = '#E11D48';
-          ctx.strokeStyle = '#FFD1DC';
-        } else {
-          ctx.fillStyle = '#0F172A';
-          ctx.strokeStyle = '#38BDF8';
-        }
-        ctx.lineWidth = p.kind === 'striker' ? 2.5 : 1.5;
+        ctx.fillStyle = cg;
+        ctx.lineWidth = p.kind === 'striker' ? 2.4 : 1.5;
         ctx.fill();
         ctx.stroke();
 
+        // Turned inner ring
         ctx.beginPath();
-        ctx.arc(p.x, p.y, p.r * 0.56, 0, Math.PI * 2);
+        ctx.arc(p.x, p.y, p.r * 0.58, 0, Math.PI * 2);
         ctx.strokeStyle =
           p.kind === 'striker'
             ? '#FACC15'
             : p.kind === 'queen'
-              ? 'rgba(255,255,255,0.65)'
+              ? 'rgba(255,255,255,0.72)'
               : p.kind === 'black'
-                ? 'rgba(255,255,255,0.28)'
-                : 'rgba(124,94,53,0.42)';
+                ? 'rgba(255,255,255,0.34)'
+                : 'rgba(110,81,42,0.5)';
         ctx.lineWidth = 1.1;
         ctx.stroke();
+
+        // Specular glint
+        ctx.fillStyle = 'rgba(255,255,255,0.32)';
+        ctx.beginPath();
+        ctx.arc(p.x - p.r * 0.28, p.y - p.r * 0.28, p.r * 0.22, 0, Math.PI * 2);
+        ctx.fill();
       }
 
       // Sparks
@@ -618,7 +699,7 @@ export function CarromBoardGame() {
         ctx.globalAlpha = a;
         ctx.fillStyle = sp.color;
         ctx.beginPath();
-        ctx.arc(sp.x, sp.y, 2.2, 0, Math.PI * 2);
+        ctx.arc(sp.x, sp.y, 2.4 * a + 0.6, 0, Math.PI * 2);
         ctx.fill();
       }
       ctx.globalAlpha = 1;
@@ -729,28 +810,43 @@ export function CarromBoardGame() {
           </button>
         </div>
 
-        <div className="flex items-center gap-3 font-mono tabular-nums">
-          <span className={turn === 0 ? 'font-bold text-[#FEF08A]' : 'text-[#CBD5E1]'}>
-            W: {scores[0]} <span className="text-[10px] text-[#7E8799]">({counts.white} left)</span>
+        <div className="flex items-center gap-2 font-mono tabular-nums">
+          <span
+            className={`rounded-lg border px-2 py-0.5 ${
+              turn === 0
+                ? 'border-[#F5BE6B]/55 bg-[#1D180E] font-bold text-[#FEF08A]'
+                : 'border-white/10 bg-[#12151F] text-[#CBD5E1]'
+            }`}
+          >
+            W: {scores[0]} <span className="text-[10px] text-[#7E8799]">({counts.white})</span>
           </span>
-          <span className={turn === 1 ? 'font-bold text-[#FF99AD]' : 'text-[#CBD5E1]'}>
-            B: {scores[1]} <span className="text-[10px] text-[#7E8799]">({counts.black} left)</span>
+          <span
+            className={`rounded-lg border px-2 py-0.5 ${
+              turn === 1
+                ? 'border-[#FF3B5C]/55 bg-[#1F0F15] font-bold text-[#FF99AD]'
+                : 'border-white/10 bg-[#12151F] text-[#CBD5E1]'
+            }`}
+          >
+            B: {scores[1]} <span className="text-[10px] text-[#7E8799]">({counts.black})</span>
           </span>
           {counts.queen && (
-            <span className="text-[#FF3B5C]" title="Red Queen still on board (+3 pts)">
+            <span
+              className="rounded-lg border border-[#FF3B5C]/40 bg-[#FF2D55]/15 px-1.5 py-0.5 font-semibold text-[#FF7A93]"
+              title="Red Queen still on board (+3 pts)"
+            >
               ●Q
             </span>
           )}
         </div>
       </div>
 
-      <div className="flex flex-col items-center">
-        <p className="mb-2 text-xs text-[#CBD5E1]">
+      <div className="game-stage flex flex-col items-center rounded-xl border border-white/12 p-3.5">
+        <p className="mb-2.5 text-xs text-[#CBD5E1]">
           <strong className="text-[#FEF08A]">{playerLabel(turn)}</strong>
           {notice ? ` · ${notice}` : ''}
         </p>
 
-        <div className="relative overflow-hidden rounded-2xl border-2 border-[#783E1D] shadow-[0_18px_40px_-14px_rgba(0,0,0,0.8)]">
+        <div className="relative overflow-hidden rounded-2xl border-2 border-[#8E4B22] shadow-[0_22px_48px_-14px_rgba(0,0,0,0.92),0_0_24px_-12px_rgba(232,163,61,0.3)]">
           <canvas
             ref={canvasRef}
             width={BOARD}
@@ -763,8 +859,8 @@ export function CarromBoardGame() {
           />
 
           {winner !== null && (
-            <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#090A0F]/82 px-4 text-center backdrop-blur-[2px]">
-              <Trophy className="mb-1 h-8 w-8 text-[#FACC15]" />
+            <div className="game-pop-in absolute inset-0 flex flex-col items-center justify-center bg-[#090A0F]/84 px-4 text-center backdrop-blur-[3px]">
+              <Trophy className="mb-1 h-9 w-9 text-[#FACC15] drop-shadow-[0_0_14px_rgba(250,204,21,0.6)]" />
               <h3 className="font-display text-2xl font-bold text-[#FEF08A]">
                 {winner === 0 ? 'Player 1' : mode === 'bot' ? 'Web Bot' : 'Player 2'} Wins!
               </h3>
@@ -774,7 +870,7 @@ export function CarromBoardGame() {
               <button
                 type="button"
                 onClick={() => resetGame()}
-                className="mt-4 inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#FACC15] bg-[#FACC15] px-4 py-1.5 text-xs font-semibold text-[#111827] hover:bg-[#FDE047]"
+                className="arcade-btn-gold mt-4 inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-4 py-1.5 text-xs font-semibold"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
                 <span>Play again</span>
@@ -784,7 +880,7 @@ export function CarromBoardGame() {
         </div>
 
         <div className="mt-3 flex w-full max-w-[360px] items-center gap-3">
-          <span className="shrink-0 text-[11px] text-[#98A2B3]">Striker</span>
+          <span className="shrink-0 font-mono text-[11px] text-[#98A2B3]">Striker</span>
           <input
             type="range"
             min={BASE_MIN_X}
@@ -798,7 +894,7 @@ export function CarromBoardGame() {
           <button
             type="button"
             onClick={() => resetGame()}
-            className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-white/12 bg-[#12151F] px-2.5 py-1 text-[11px] text-[#CBD5E1] hover:text-white"
+            className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-white/14 bg-white/[0.06] px-2.5 py-1 text-[11px] text-[#CBD5E1] transition-colors hover:border-[#E8A33D]/55 hover:text-white"
           >
             <RotateCcw className="h-3 w-3" />
             <span>Reset</span>

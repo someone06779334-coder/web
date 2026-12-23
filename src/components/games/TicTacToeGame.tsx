@@ -155,13 +155,19 @@ export function TicTacToeGame() {
   return (
     <div className="flex flex-col gap-3 p-3.5">
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#98A2B3]">
-        <div className="flex items-center gap-3 font-mono tabular-nums">
-          <span className="silk-text-glow font-semibold">W {stats.wins}</span>
-          <span className="text-[#CBD5E1]">T {stats.ties}</span>
-          <span className="text-[#F5BE6B]">L {stats.losses}</span>
+        <div className="flex items-center gap-2 font-mono tabular-nums">
+          <span className="silk-text-glow rounded-lg border border-[#FF3B5C]/25 bg-[#190F14] px-2 py-0.5 font-semibold">
+            W {stats.wins}
+          </span>
+          <span className="rounded-lg border border-white/10 bg-[#141722] px-2 py-0.5 text-[#CBD5E1]">
+            T {stats.ties}
+          </span>
+          <span className="rounded-lg border border-[#E8A33D]/28 bg-[#16130E] px-2 py-0.5 text-[#F5BE6B]">
+            L {stats.losses}
+          </span>
         </div>
 
-        <div className="flex items-center gap-1 rounded-lg bg-[#0A0C12] p-0.5">
+        <div className="flex items-center gap-1 rounded-lg border border-white/10 bg-[#0A0C12] p-0.5">
           {(['ai', '2p'] as const).map((m) => (
             <button
               key={m}
@@ -170,8 +176,8 @@ export function TicTacToeGame() {
                 setMode(m);
                 resetBoard();
               }}
-              className={`cursor-pointer rounded-md px-2.5 py-0.5 text-xs font-medium transition-colors ${
-                mode === m ? 'bg-[#1D212E] text-[#F5BE6B]' : 'text-[#8D97A8] hover:text-white'
+              className={`cursor-pointer rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
+                mode === m ? 'bg-[#1F2433] text-[#F5BE6B]' : 'text-[#8D97A8] hover:text-white'
               }`}
             >
               {m === 'ai' ? 'vs Web' : '2P'}
@@ -180,42 +186,71 @@ export function TicTacToeGame() {
         </div>
       </div>
 
-      <div className="flex flex-col items-center justify-center rounded-xl border border-white/12 bg-[#0A0C12] py-4">
-        <p className="mb-3 text-xs font-medium text-[#D6DCE5]">{statusText}</p>
+      <div className="game-stage flex flex-col items-center justify-center rounded-xl border border-white/12 px-4 py-5">
+        <p className="mb-3.5 inline-flex items-center gap-2 text-xs font-medium text-[#E2E8F0]">
+          {!isOver && (
+            <span
+              className={`h-2 w-2 rounded-full ${
+                turn === 'X'
+                  ? 'bg-[#FF3B5C] shadow-[0_0_8px_rgba(255,45,85,0.85)]'
+                  : 'bg-[#F5BE6B] shadow-[0_0_8px_rgba(245,190,107,0.85)]'
+              }`}
+            />
+          )}
+          <span className={winner ? 'font-semibold text-[#FFE4A3]' : ''}>{statusText}</span>
+        </p>
 
-        <div className="grid grid-cols-3 gap-2">
-          {board.map((cell, i) => {
-            const isWinCell = Boolean(line?.includes(i));
-            return (
-              <button
-                key={i}
-                type="button"
-                onClick={() => handleCellClick(i)}
-                disabled={Boolean(cell) || isOver || (mode === 'ai' && turn !== 'X')}
-                aria-label={`Square ${i + 1}: ${cell || 'empty'}`}
-                className={`flex h-16 w-16 items-center justify-center rounded-xl border font-display text-3xl font-bold transition-all sm:h-18 sm:w-18 ${
-                  isWinCell
-                    ? 'border-[#F5BE6B] bg-[#F5BE6B]/14 shadow-[0_0_20px_-4px_rgba(245,190,107,0.7)]'
-                    : cell
-                      ? 'border-white/14 bg-[#141722]'
-                      : 'cursor-pointer border-white/12 bg-[#12151F] hover:border-[#E8A33D]/55 hover:bg-[#191E2D]'
-                }`}
-              >
-                {cell === 'X' && <span className="silk-text-glow">X</span>}
-                {cell === 'O' && (
-                  <span className="text-[#F5BE6B] drop-shadow-[0_0_10px_rgba(245,190,107,0.65)]">
-                    O
-                  </span>
-                )}
-              </button>
-            );
-          })}
+        <div className="rounded-2xl border border-white/10 bg-[#07090E]/90 p-2.5 shadow-[inset_0_2px_10px_rgba(0,0,0,0.65),0_16px_34px_-18px_rgba(0,0,0,0.9)]">
+          <div className="grid grid-cols-3 gap-2">
+            {board.map((cell, i) => {
+              const isWinCell = Boolean(line?.includes(i));
+              return (
+                <button
+                  key={i}
+                  type="button"
+                  onClick={() => handleCellClick(i)}
+                  disabled={Boolean(cell) || isOver || (mode === 'ai' && turn !== 'X')}
+                  aria-label={`Square ${i + 1}: ${cell || 'empty'}`}
+                  className={`flex h-16 w-16 items-center justify-center rounded-xl border transition-all duration-150 sm:h-19 sm:w-19 ${
+                    isWinCell
+                      ? 'border-[#F5BE6B] bg-gradient-to-b from-[#2E2514] to-[#1B160C] shadow-[0_0_22px_-4px_rgba(245,190,107,0.75),inset_0_1px_0_rgba(255,235,175,0.35)]'
+                      : cell
+                        ? 'border-white/12 bg-gradient-to-b from-[#171B29] to-[#10131D] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]'
+                        : 'cursor-pointer border-white/10 bg-gradient-to-b from-[#131722] to-[#0D1018] hover:-translate-y-0.5 hover:border-[#E8A33D]/55 hover:from-[#1B2030] hover:to-[#131724]'
+                  }`}
+                >
+                  {cell === 'X' && (
+                    <svg
+                      viewBox="0 0 40 40"
+                      className="game-pop-in h-9 w-9 drop-shadow-[0_0_10px_rgba(255,45,85,0.75)]"
+                      aria-hidden="true"
+                    >
+                      <line x1="9" y1="9" x2="31" y2="31" stroke="#FF3B5C" strokeWidth="5.2" strokeLinecap="round" />
+                      <line x1="31" y1="9" x2="9" y2="31" stroke="#FF3B5C" strokeWidth="5.2" strokeLinecap="round" />
+                      <line x1="9" y1="9" x2="31" y2="31" stroke="#FFD1DC" strokeWidth="1.4" strokeLinecap="round" opacity="0.65" />
+                      <line x1="31" y1="9" x2="9" y2="31" stroke="#FFD1DC" strokeWidth="1.4" strokeLinecap="round" opacity="0.65" />
+                    </svg>
+                  )}
+                  {cell === 'O' && (
+                    <svg
+                      viewBox="0 0 40 40"
+                      className="game-pop-in h-9 w-9 drop-shadow-[0_0_10px_rgba(245,190,107,0.7)]"
+                      aria-hidden="true"
+                    >
+                      <circle cx="20" cy="20" r="11.5" fill="none" stroke="#F5BE6B" strokeWidth="5" />
+                      <circle cx="20" cy="20" r="11.5" fill="none" stroke="#FFF2CC" strokeWidth="1.2" opacity="0.6" />
+                    </svg>
+                  )}
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         <button
           type="button"
           onClick={resetBoard}
-          className="mt-4 inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-white/14 bg-white/5 px-3 py-1 text-xs font-medium text-[#E8ECF2] transition-colors hover:border-[#E8A33D]/55 hover:text-white focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#E8A33D]"
+          className="mt-4 inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-white/14 bg-white/[0.06] px-3.5 py-1.5 text-xs font-medium text-[#E8ECF2] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] transition-all hover:border-[#E8A33D]/55 hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#E8A33D]"
         >
           <RotateCcw className="h-3.5 w-3.5" />
           <span>New round</span>

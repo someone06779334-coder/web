@@ -1,4 +1,4 @@
-import { X, Code2, Languages, Gamepad2, Map as MapIcon, EyeOff, Eye, Keyboard, Calculator, BookOpen, Sparkles, UserPen, KeyRound } from 'lucide-react';
+import { X, Code2, LayoutGrid, EyeOff, Eye, Keyboard, Sparkles, UserPen } from 'lucide-react';
 import { useEffect, type ReactNode } from 'react';
 
 interface CodeEntry {
@@ -11,41 +11,11 @@ interface CodeEntry {
 
 const CODES: CodeEntry[] = [
   {
-    code: 'translate',
+    code: '/app',
     description:
-      'Opens the Translator with 33 Indian languages (all 22 official + 11 regional) and 23 world languages, auto-detect, swap, live translation, and copy.',
-    icon: <Languages className="h-4 w-4 text-[#F5BE6B]" />,
-    runText: 'translate',
-  },
-  {
-    code: 'web games',
-    alias: 'web game',
-    description:
-      'Opens the Web Games arcade with 13 games: Draw vs Web (free-draw guessing with scribble check & +25s before drawing), Carrom Board (vs Bot or Friend), Puzzle (Spider, Tiger, Rocket & Castle image puzzles + upload your own photo), Snake & Ladder (vs Bot or Friend), Plinko, Chess, Coin Flip, Silk Catch, Silk Snake, Web Whack, Spider Match, Orb Memory, and Tic-Tac-Toe.',
-    icon: <Gamepad2 className="h-4 w-4 text-[#F5BE6B]" />,
-    runText: 'web games',
-  },
-  {
-    code: 'map',
-    alias: 'world map',
-    description:
-      'Opens the Spider World Map. Type any place or country, watch the spider spin a web and crawl there (sized to the country), zoom with your scroll wheel, see live temperature, clear location, key highlights, and emergency/helpline numbers.',
-    icon: <MapIcon className="h-4 w-4 text-[#F5BE6B]" />,
-    runText: 'map',
-  },
-  {
-    code: '/ccl',
-    description:
-      'Opens the Black & Gold Calculator with live preview, percentages, copy result, and keyboard support.',
-    icon: <Calculator className="h-4 w-4 text-[#F5C451]" />,
-    runText: '/ccl',
-  },
-  {
-    code: '/quiz',
-    description:
-      'Opens the timed Quiz with 6 subjects (English Grammar, Hindi, Maths, Science, Superhero, Cartoons), Easy/Medium/Hard difficulty (5, 8, or 10 questions), and color-coded Red (BAD!), Yellow (MID :D), or Green (GOOD!!!) results.',
-    icon: <BookOpen className="h-4 w-4 text-[#F5BE6B]" />,
-    runText: '/quiz',
+      'Shows all of your installed apps from the Web Store with an Open button to launch each one right away.',
+    icon: <LayoutGrid className="h-4 w-4 text-[#F5BE6B]" />,
+    runText: '/app',
   },
   {
     code: 'IMPROVE QUIZ [SUBJECT] AND [SCORE]',
@@ -71,16 +41,9 @@ const CODES: CodeEntry[] = [
   {
     code: '/res name',
     description:
-      'Takes you back to the "Who is Webbing ?" page so you can pick a new unique Web chat name.',
+      'Opens the Reset Name page where you can change your current Web name without creating a new account.',
     icon: <UserPen className="h-4 w-4 text-[#FF6B85]" />,
     runText: '/res name',
-  },
-  {
-    code: '/res pass',
-    description:
-      'Opens the Reset Password page where you enter your current password, new password, and revise password.',
-    icon: <KeyRound className="h-4 w-4 text-[#FF6B85]" />,
-    runText: '/res pass',
   },
 ];
 

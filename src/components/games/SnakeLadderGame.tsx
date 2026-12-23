@@ -91,13 +91,25 @@ function DiceFace({ value, rolling }: { value: number; rolling: boolean }) {
   return (
     <svg
       viewBox="0 0 100 100"
-      className={`h-11 w-11 shrink-0 rounded-xl border-2 border-[#FACC15]/80 bg-[#181B28] shadow-[0_0_18px_-6px_rgba(250,204,21,0.5)] transition-transform ${
+      className={`h-13 w-13 shrink-0 rounded-2xl border-2 border-[#FACC15]/85 shadow-[0_8px_22px_-6px_rgba(250,204,21,0.55),inset_0_2px_0_rgba(255,255,255,0.22)] transition-transform ${
         rolling ? 'animate-spin' : ''
       }`}
       aria-label={`Dice showing ${value}`}
     >
+      <defs>
+        <linearGradient id="slDiceBg" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#262B40" />
+          <stop offset="100%" stopColor="#121420" />
+        </linearGradient>
+      </defs>
+      <rect x="0" y="0" width="100" height="100" rx="18" fill="url(#slDiceBg)" />
+      <rect x="4" y="4" width="92" height="92" rx="14" fill="none" stroke="rgba(255,244,200,0.16)" strokeWidth="2" />
       {pips.map(([cx, cy], idx) => (
-        <circle key={idx} cx={cx} cy={cy} r="9" fill="#FEF08A" />
+        <g key={idx}>
+          <circle cx={cx} cy={cy + 2} r="9.5" fill="rgba(0,0,0,0.45)" />
+          <circle cx={cx} cy={cy} r="9" fill="#FEF08A" />
+          <circle cx={cx - 2.4} cy={cy - 2.4} r="2.6" fill="#FFFFFF" opacity="0.65" />
+        </g>
       ))}
     </svg>
   );
@@ -322,29 +334,49 @@ export function SnakeLadderGame() {
           </button>
         </div>
 
-        <div className="flex items-center gap-3 font-mono tabular-nums">
-          <span className="inline-flex items-center gap-1.5 text-[#FF99AD]">
-            <span className="h-2.5 w-2.5 rounded-full bg-[#FF2D55]" />
+        <div className="flex items-center gap-2 font-mono tabular-nums">
+          <span
+            className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-0.5 text-[#FF99AD] ${
+              turn === 0 ? 'border-[#FF3B5C]/55 bg-[#201017]' : 'border-white/10 bg-[#12151F]'
+            }`}
+          >
+            <span className="h-2.5 w-2.5 rounded-full bg-[#FF2D55] shadow-[0_0_6px_rgba(255,45,85,0.85)]" />
             P1: {positions[0]}
           </span>
-          <span className="inline-flex items-center gap-1.5 text-[#FEF08A]">
-            <span className="h-2.5 w-2.5 rounded-full bg-[#FACC15]" />
+          <span
+            className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-0.5 text-[#FEF08A] ${
+              turn === 1 ? 'border-[#FACC15]/55 bg-[#1D190E]' : 'border-white/10 bg-[#12151F]'
+            }`}
+          >
+            <span className="h-2.5 w-2.5 rounded-full bg-[#FACC15] shadow-[0_0_6px_rgba(250,204,21,0.85)]" />
             {mode === 'bot' ? 'Bot' : 'P2'}: {positions[1]}
           </span>
         </div>
       </div>
 
-      <div className="flex flex-col items-center gap-3 sm:flex-row sm:items-start sm:justify-center sm:gap-5">
+      <div className="game-stage flex flex-col items-center gap-3.5 rounded-xl border border-white/12 p-3.5 sm:flex-row sm:items-start sm:justify-center sm:gap-5">
         {/* 10x10 SVG board */}
-        <div className="relative overflow-hidden rounded-2xl border-2 border-[#E8A33D]/45 bg-[#0C0E16] shadow-[0_18px_40px_-14px_rgba(0,0,0,0.8)]">
+        <div className="relative overflow-hidden rounded-2xl border-2 border-[#E8A33D]/55 bg-[#0C0E16] shadow-[0_22px_48px_-14px_rgba(0,0,0,0.92),0_0_24px_-12px_rgba(232,163,61,0.35)]">
           <svg
             viewBox={`0 0 ${BOARD_PX} ${BOARD_PX}`}
             className="block h-[310px] w-[310px] sm:h-[360px] sm:w-[360px]"
             aria-label="Snake and Ladder board"
           >
+            <defs>
+              <linearGradient id="slFinishGrad" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stopColor="#FACC15" stopOpacity="0.48" />
+                <stop offset="100%" stopColor="#E8A33D" stopOpacity="0.22" />
+              </linearGradient>
+              <linearGradient id="slStartGrad" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stopColor="#FF2D55" stopOpacity="0.32" />
+                <stop offset="100%" stopColor="#881337" stopOpacity="0.18" />
+              </linearGradient>
+            </defs>
+
             {/* Squares */}
             {cells.map((cell) => {
               const isFinish = cell.num === 100;
+              const isStart = cell.num === 1;
               return (
                 <g key={cell.num}>
                   <rect
@@ -354,28 +386,40 @@ export function SnakeLadderGame() {
                     height={CELL}
                     fill={
                       isFinish
-                        ? 'rgba(250, 204, 21, 0.25)'
-                        : cell.alt
-                          ? '#171B2A'
-                          : '#111420'
+                        ? 'url(#slFinishGrad)'
+                        : isStart
+                          ? 'url(#slStartGrad)'
+                          : cell.alt
+                            ? '#1E2438'
+                            : '#131725'
                     }
-                    stroke="rgba(255,255,255,0.06)"
+                    stroke="rgba(255,255,255,0.065)"
                     strokeWidth="0.7"
                   />
                   <text
                     x={cell.x + 4}
-                    y={cell.y + 11}
-                    fontSize="8.5"
-                    fontWeight="600"
-                    fill={isFinish ? '#FEF08A' : 'rgba(203, 213, 225, 0.58)'}
+                    y={cell.y + 11.5}
+                    fontSize={isFinish ? '9.5' : '8.5'}
+                    fontWeight={isFinish || isStart ? '700' : '600'}
+                    fill={isFinish ? '#FEF08A' : isStart ? '#FF99AD' : 'rgba(203, 213, 225, 0.62)'}
                   >
                     {cell.num}
                   </text>
+                  {isFinish && (
+                    <text
+                      x={cell.x + CELL / 2}
+                      y={cell.y + 28}
+                      fontSize="13"
+                      textAnchor="middle"
+                    >
+                      👑
+                    </text>
+                  )}
                 </g>
               );
             })}
 
-            {/* Ladders */}
+            {/* Ladders with drop shadow & glossy amber rails */}
             {Object.entries(LADDERS).map(([fromStr, to]) => {
               const from = Number(fromStr);
               const a = squareCenter(from);
@@ -383,29 +427,19 @@ export function SnakeLadderGame() {
               const dx = b.x - a.x;
               const dy = b.y - a.y;
               const len = Math.hypot(dx, dy);
-              const nx = (-dy / len) * 6.5;
-              const ny = (dx / len) * 6.5;
+              const nx = (-dy / len) * 6.8;
+              const ny = (dx / len) * 6.8;
               const rungs = Math.max(3, Math.floor(len / 22));
               return (
-                <g key={`lad-${from}`} opacity="0.92">
-                  <line
-                    x1={a.x + nx}
-                    y1={a.y + ny}
-                    x2={b.x + nx}
-                    y2={b.y + ny}
-                    stroke="#F5BE6B"
-                    strokeWidth="3.2"
-                    strokeLinecap="round"
-                  />
-                  <line
-                    x1={a.x - nx}
-                    y1={a.y - ny}
-                    x2={b.x - nx}
-                    y2={b.y - ny}
-                    stroke="#F5BE6B"
-                    strokeWidth="3.2"
-                    strokeLinecap="round"
-                  />
+                <g key={`lad-${from}`} opacity="0.96">
+                  {/* Soft under shadow */}
+                  <line x1={a.x + nx + 1.5} y1={a.y + ny + 2.5} x2={b.x + nx + 1.5} y2={b.y + ny + 2.5} stroke="rgba(0,0,0,0.45)" strokeWidth="4.4" strokeLinecap="round" />
+                  <line x1={a.x - nx + 1.5} y1={a.y - ny + 2.5} x2={b.x - nx + 1.5} y2={b.y - ny + 2.5} stroke="rgba(0,0,0,0.45)" strokeWidth="4.4" strokeLinecap="round" />
+                  {/* Main rails */}
+                  <line x1={a.x + nx} y1={a.y + ny} x2={b.x + nx} y2={b.y + ny} stroke="#D97706" strokeWidth="4" strokeLinecap="round" />
+                  <line x1={a.x - nx} y1={a.y - ny} x2={b.x - nx} y2={b.y - ny} stroke="#D97706" strokeWidth="4" strokeLinecap="round" />
+                  <line x1={a.x + nx} y1={a.y + ny} x2={b.x + nx} y2={b.y + ny} stroke="#FCD34D" strokeWidth="1.5" strokeLinecap="round" opacity="0.85" />
+                  <line x1={a.x - nx} y1={a.y - ny} x2={b.x - nx} y2={b.y - ny} stroke="#FCD34D" strokeWidth="1.5" strokeLinecap="round" opacity="0.85" />
                   {Array.from({ length: rungs }, (_, i) => {
                     const t = (i + 1) / (rungs + 1);
                     const rx = a.x + dx * t;
@@ -417,8 +451,8 @@ export function SnakeLadderGame() {
                         y1={ry + ny}
                         x2={rx - nx}
                         y2={ry - ny}
-                        stroke="#FDE68A"
-                        strokeWidth="2.2"
+                        stroke="#FEF08A"
+                        strokeWidth="2.5"
                         strokeLinecap="round"
                       />
                     );
@@ -427,7 +461,7 @@ export function SnakeLadderGame() {
               );
             })}
 
-            {/* Snakes */}
+            {/* Shaded curved crimson snakes */}
             {Object.entries(SNAKES).map(([headStr, tail]) => {
               const head = Number(headStr);
               const a = squareCenter(head);
@@ -435,34 +469,31 @@ export function SnakeLadderGame() {
               const dx = b.x - a.x;
               const dy = b.y - a.y;
               const len = Math.hypot(dx, dy) || 1;
-              const nx = (-dy / len) * 18;
-              const ny = (dx / len) * 18;
+              const nx = (-dy / len) * 19;
+              const ny = (dx / len) * 19;
               const c1x = a.x + dx * 0.33 + nx;
               const c1y = a.y + dy * 0.33 + ny;
               const c2x = a.x + dx * 0.67 - nx;
               const c2y = a.y + dy * 0.67 - ny;
               const path = `M ${a.x} ${a.y} C ${c1x} ${c1y}, ${c2x} ${c2y}, ${b.x} ${b.y}`;
               return (
-                <g key={`snk-${head}`} opacity="0.94">
-                  <path
-                    d={path}
-                    fill="none"
-                    stroke="#FF2D55"
-                    strokeWidth="6.5"
-                    strokeLinecap="round"
-                  />
-                  <path
-                    d={path}
-                    fill="none"
-                    stroke="#FF99AD"
-                    strokeWidth="2"
-                    strokeDasharray="4 6"
-                    strokeLinecap="round"
-                  />
+                <g key={`snk-${head}`} opacity="0.96">
+                  {/* Drop shadow */}
+                  <path d={path} fill="none" stroke="rgba(0,0,0,0.48)" strokeWidth="9" strokeLinecap="round" transform="translate(1.5, 2.5)" />
+                  {/* Outer skin */}
+                  <path d={path} fill="none" stroke="#9F1239" strokeWidth="7.8" strokeLinecap="round" />
+                  {/* Vivid body */}
+                  <path d={path} fill="none" stroke="#FF2D55" strokeWidth="5.4" strokeLinecap="round" />
+                  {/* Diamond belly dashes */}
+                  <path d={path} fill="none" stroke="#FFD1DC" strokeWidth="2" strokeDasharray="3.5 6.5" strokeLinecap="round" />
+                  {/* Forked tongue */}
+                  <path d={`M ${a.x} ${a.y - 6} L ${a.x} ${a.y - 12} M ${a.x} ${a.y - 12} L ${a.x - 2.5} ${a.y - 14.5} M ${a.x} ${a.y - 12} L ${a.x + 2.5} ${a.y - 14.5}`} stroke="#FDA4AF" strokeWidth="1.2" strokeLinecap="round" />
                   {/* Snake head */}
-                  <circle cx={a.x} cy={a.y} r="7" fill="#E11D48" stroke="#FFE4E6" strokeWidth="1.2" />
-                  <circle cx={a.x - 2.4} cy={a.y - 1.5} r="1.4" fill="#FFF" />
-                  <circle cx={a.x + 2.4} cy={a.y - 1.5} r="1.4" fill="#FFF" />
+                  <circle cx={a.x} cy={a.y} r="7.5" fill="#BE123C" stroke="#FFE4E6" strokeWidth="1.3" />
+                  <circle cx={a.x - 2.4} cy={a.y - 1.6} r="1.7" fill="#FFF" />
+                  <circle cx={a.x + 2.4} cy={a.y - 1.6} r="1.7" fill="#FFF" />
+                  <circle cx={a.x - 2.4} cy={a.y - 1.6} r="0.8" fill="#111" />
+                  <circle cx={a.x + 2.4} cy={a.y - 1.6} r="0.8" fill="#111" />
                 </g>
               );
             })}
@@ -472,8 +503,13 @@ export function SnakeLadderGame() {
               transform={`translate(${p1.x + (sameSquare ? -7 : 0)}, ${p1.y})`}
               style={{ transition: 'transform 180ms ease-out' }}
             >
-              <circle r="11" fill="#0B0C12" stroke="#FF2D55" strokeWidth="2.6" />
-              <circle r="4.5" fill="#FF2D55" />
+              {turn === 0 && winner === null && (
+                <circle r="14.5" fill="rgba(255,45,85,0.22)" stroke="rgba(255,45,85,0.65)" strokeWidth="1" />
+              )}
+              <circle cy="2" r="10.5" fill="rgba(0,0,0,0.45)" />
+              <circle r="10.5" fill="#14090E" stroke="#FF2D55" strokeWidth="2.6" />
+              <circle r="4.6" fill="#FF4D6D" />
+              <circle cx="-1.5" cy="-1.5" r="1.5" fill="#FFE4EA" opacity="0.8" />
             </g>
 
             {/* Player 2 / Bot token (Amber Gold) */}
@@ -481,21 +517,26 @@ export function SnakeLadderGame() {
               transform={`translate(${p2.x + (sameSquare ? 7 : 0)}, ${p2.y})`}
               style={{ transition: 'transform 180ms ease-out' }}
             >
-              <circle r="11" fill="#1C1910" stroke="#FACC15" strokeWidth="2.6" />
-              <circle r="4.5" fill="#FACC15" />
+              {turn === 1 && winner === null && (
+                <circle r="14.5" fill="rgba(250,204,21,0.22)" stroke="rgba(250,204,21,0.65)" strokeWidth="1" />
+              )}
+              <circle cy="2" r="10.5" fill="rgba(0,0,0,0.45)" />
+              <circle r="10.5" fill="#1C1910" stroke="#FACC15" strokeWidth="2.6" />
+              <circle r="4.6" fill="#FDE047" />
+              <circle cx="-1.5" cy="-1.5" r="1.5" fill="#FFFFFF" opacity="0.8" />
             </g>
           </svg>
 
           {winner !== null && (
-            <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#090A0F]/82 px-4 text-center backdrop-blur-[2px]">
-              <Trophy className="mb-1 h-8 w-8 text-[#FACC15]" />
+            <div className="game-pop-in absolute inset-0 flex flex-col items-center justify-center bg-[#090A0F]/84 px-4 text-center backdrop-blur-[3px]">
+              <Trophy className="mb-1 h-9 w-9 text-[#FACC15] drop-shadow-[0_0_14px_rgba(250,204,21,0.6)]" />
               <h3 className="font-display text-2xl font-bold text-[#FEF08A]">
                 {playerLabel(winner)} Wins!
               </h3>
               <button
                 type="button"
                 onClick={() => resetGame()}
-                className="mt-4 inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#FACC15] bg-[#FACC15] px-4 py-1.5 text-xs font-semibold text-[#111827] hover:bg-[#FDE047]"
+                className="arcade-btn-gold mt-4 inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-4 py-1.5 text-xs font-semibold"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
                 <span>Play again</span>
@@ -505,8 +546,8 @@ export function SnakeLadderGame() {
         </div>
 
         {/* Right controls panel */}
-        <div className="flex w-full max-w-[230px] flex-col items-center gap-3 rounded-2xl border border-white/10 bg-[#12151F]/90 p-4 text-center">
-          <p className="font-mono text-[11px] uppercase tracking-wider text-[#98A2B3]">
+        <div className="flex w-full max-w-[230px] flex-col items-center gap-3 rounded-2xl border border-white/12 bg-gradient-to-b from-[#171B2B]/92 to-[#0F121D]/92 p-4 text-center shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]">
+          <p className="font-mono text-[11px] font-medium uppercase tracking-wider text-[#98A2B3]">
             {winner !== null ? 'Game Over' : `${playerLabel(turn)}'s turn`}
           </p>
 
@@ -516,7 +557,7 @@ export function SnakeLadderGame() {
             type="button"
             onClick={() => executeTurn(turn)}
             disabled={rolling || moving || winner !== null || (mode === 'bot' && turn === 1)}
-            className="inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#FF3B5C]/70 bg-[#FF2D55] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#FF3B5C] disabled:cursor-not-allowed disabled:opacity-45"
+            className="arcade-btn-crimson inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-45"
           >
             <Dices className="h-4 w-4" />
             <span>
@@ -546,7 +587,7 @@ export function SnakeLadderGame() {
           <button
             type="button"
             onClick={() => resetGame()}
-            className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-white/12 px-3 py-1 text-[11px] text-[#98A2B3] transition-colors hover:text-white"
+            className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-white/14 bg-white/[0.04] px-3 py-1 text-[11px] text-[#98A2B3] transition-colors hover:border-[#E8A33D]/55 hover:text-white"
           >
             <RotateCcw className="h-3 w-3" />
             <span>Reset</span>

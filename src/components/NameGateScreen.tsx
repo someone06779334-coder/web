@@ -1,11 +1,14 @@
-import { useEffect, useState, type FormEvent } from 'react';
-import { ArrowRight, Loader2, AlertCircle, Eye, EyeOff, X } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Loader2, AlertCircle, X } from 'lucide-react';
+import { googleSignIn, friendlyGoogleAuthError } from '../lib/googleAuth.ts';
 
 export interface WebChatIdentity {
   name: string;
   key: string;
   token: string;
-  hasPassword?: boolean;
+  email?: string;
+  googleName?: string;
+  isGoogle?: boolean;
 }
 
 interface NameGateScreenProps {
@@ -37,19 +40,36 @@ function TopRightCornerWeb() {
   );
 }
 
+function GoogleLogoIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-[18px] w-[18px] shrink-0" aria-hidden="true">
+      <path
+        fill="#4285F4"
+        d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
+      />
+      <path
+        fill="#34A853"
+        d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
+      />
+      <path
+        fill="#FBBC05"
+        d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"
+      />
+      <path
+        fill="#EA4335"
+        d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
+      />
+    </svg>
+  );
+}
+
 export function NameGateScreen({
   onComplete,
   onClose,
-  savedNames = [],
   clientId,
 }: NameGateScreenProps) {
-  const [authMode, setAuthMode] = useState<'create' | 'signin'>('create');
-  const [name, setName] = useState('');
-  const [password, setPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
   const [error, setError] = useState('');
-  const [missingAccount, setMissingAccount] = useState(false);
 
   useEffect(() => {
     if (!onClose) return;
@@ -60,90 +80,50 @@ export function NameGateScreen({
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
 
-  const submitAuth = async (targetMode: 'create' | 'signin') => {
-    const cleaned = name.replace(/\s+/g, ' ').trim();
-    if (cleaned.length < 2) {
-      setError('Please enter at least 2 characters for your name.');
-      return;
-    }
-    if (cleaned.length > 24) {
-      setError('Name must be 24 characters or fewer.');
-      return;
-    }
-    if (password.length < 4) {
-      setError('Password must be at least 4 characters.');
-      return;
-    }
-    if (password.length > 128) {
-      setError('Password must be 128 characters or fewer.');
-      return;
-    }
-
+  const handleGoogleSignIn = async () => {
+    if (googleLoading) return;
     setError('');
-    setMissingAccount(false);
-    setSubmitting(true);
+    setGoogleLoading(true);
     try {
-      const endpoint = targetMode === 'signin' ? '/api/webchat/login' : '/api/webchat/register';
-      const payload =
-        targetMode === 'signin'
-          ? {
-              name: cleaned,
-              password,
-              ...(clientId ? { clientId } : {}),
-            }
-          : {
-              name: cleaned,
-              password,
-              ...(clientId ? { clientId } : {}),
-            };
-
-      const res = await fetch(endpoint, {
+      const { accessToken } = await googleSignIn();
+      const res = await fetch('/api/webchat/google', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${accessToken}`,
+        },
+        body: JSON.stringify(clientId ? { clientId } : {}),
       });
       const data = (await res.json()) as {
         name?: string;
         key?: string;
         token?: string;
-        hasPassword?: boolean;
-        code?: string;
+        email?: string;
+        googleName?: string;
+        isGoogle?: boolean;
         error?: string;
       };
       if (!res.ok || !data.name || !data.key || !data.token) {
-        if (targetMode === 'signin' && data.code === 'USER_NOT_FOUND') {
-          setMissingAccount(true);
-        }
-        setError(
-          data.error ||
-            (targetMode === 'signin'
-              ? 'Could not sign in. Please check your name and password.'
-              : 'Could not claim that name. Please try another.')
-        );
+        setError(data.error || 'Could not sign in with Google. Please try again.');
         return;
       }
       onComplete({
         name: data.name,
         key: data.key,
         token: data.token,
-        hasPassword: data.hasPassword !== false,
+        ...(data.email ? { email: data.email } : {}),
+        ...(data.googleName ? { googleName: data.googleName } : {}),
+        isGoogle: true,
       });
-    } catch {
-      setError('Connection error. Please try again.');
+    } catch (err) {
+      setError(friendlyGoogleAuthError(err));
     } finally {
-      setSubmitting(false);
+      setGoogleLoading(false);
     }
   };
 
-  const handleSubmit = async (e: FormEvent) => {
-    e.preventDefault();
-    await submitAuth(authMode);
-  };
-
-  const canSubmit = !submitting && name.trim().length >= 2 && password.length >= 4;
-
   return (
-    <div className="fixed inset-0 z-50 flex h-[100dvh] items-center justify-center overflow-y-auto overflow-x-hidden bg-[#090A0F] px-6 py-8 text-[#E8ECF2]">
+    <div className="fixed inset-0 z-[55] flex h-[100dvh] items-center justify-center overflow-y-auto overflow-x-hidden bg-[#090A0F] px-6 py-8 text-[#E8ECF2]">
       {/* Subtle radial obsidian glow */}
       <div
         className="pointer-events-none absolute inset-0"
@@ -158,10 +138,7 @@ export function NameGateScreen({
       <TopRightCornerWeb />
 
       <div className="silk-weave-in relative z-10 flex w-full max-w-sm flex-col items-start">
-        <form
-          onSubmit={handleSubmit}
-          className="w-full rounded-2xl border-2 border-[#FF2D55] bg-[#0E1018]/92 p-6 shadow-[0_0_40px_-10px_rgba(255,45,85,0.45),0_20px_60px_-20px_rgba(0,0,0,0.95)] backdrop-blur-md sm:p-7"
-        >
+        <div className="w-full rounded-2xl border-2 border-[#FF2D55] bg-[#0E1018]/92 p-6 shadow-[0_0_40px_-10px_rgba(255,45,85,0.45),0_20px_60px_-20px_rgba(0,0,0,0.95)] backdrop-blur-md sm:p-7">
           <div className="flex items-start justify-between gap-3">
             <h1 className="font-display text-2xl font-bold tracking-tight text-[#F8FAFC] sm:text-[1.75rem]">
               Who is Webbing ?
@@ -178,148 +155,32 @@ export function NameGateScreen({
             )}
           </div>
 
-          {/* Mode tabs: Create / Sign in */}
-          <div className="mt-4 grid grid-cols-2 gap-1 rounded-xl border border-white/10 bg-[#090B12] p-1">
-            <button
-              type="button"
-              onClick={() => {
-                setAuthMode('create');
-                setError('');
-                setMissingAccount(false);
-              }}
-              className={`cursor-pointer rounded-lg py-1.5 text-xs font-semibold transition-colors ${
-                authMode === 'create'
-                  ? 'bg-[#FF2D55] text-white'
-                  : 'text-[#98A2B3] hover:text-white'
-              }`}
-            >
-              Create
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setAuthMode('signin');
-                setError('');
-                setMissingAccount(false);
-              }}
-              className={`cursor-pointer rounded-lg py-1.5 text-xs font-semibold transition-colors ${
-                authMode === 'signin'
-                  ? 'bg-[#FF2D55] text-white'
-                  : 'text-[#98A2B3] hover:text-white'
-              }`}
-            >
-              Sign in
-            </button>
-          </div>
-
-          {savedNames.length > 0 && (
-            <div className="mt-3 flex flex-wrap items-center gap-1.5">
-              <span className="text-[11px] text-[#98A2B3]">Saved:</span>
-              {savedNames.map((savedName) => (
-                <button
-                  key={savedName}
-                  type="button"
-                  onClick={() => {
-                    setAuthMode('signin');
-                    setName(savedName);
-                    setError('');
-                    setMissingAccount(false);
-                  }}
-                  className="cursor-pointer rounded-md border border-white/15 bg-white/5 px-2 py-0.5 font-mono text-[11px] text-[#F5BE6B] transition-colors hover:border-[#FF3B5C]/60 hover:bg-[#1B0D14] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#FF3B5C]"
-                >
-                  {savedName}
-                </button>
-              ))}
-            </div>
-          )}
-
-          <div className="mt-4 space-y-2.5">
-            <input
-              type="text"
-              value={name}
-              onChange={(e) => {
-                setName(e.target.value);
-                if (error) setError('');
-              }}
-              placeholder="Name"
-              aria-label="Enter your unique name"
-              autoComplete="username"
-              autoFocus={typeof window !== 'undefined' && window.matchMedia('(pointer: fine)').matches}
-              maxLength={24}
-              disabled={submitting}
-              className="w-full rounded-xl border border-white/25 bg-[#090B12] px-4 py-2.5 text-base font-medium text-[#F8FAFC] placeholder:text-[#7E8799] transition-colors focus:border-[#FF3B5C] focus:outline-none sm:text-sm"
-            />
-
-            <div className="flex items-center gap-2">
-              <div className="relative min-w-0 flex-1">
-                <input
-                  type={showPassword ? 'text' : 'password'}
-                  value={password}
-                  onChange={(e) => {
-                    setPassword(e.target.value);
-                    if (error) setError('');
-                  }}
-                  placeholder={authMode === 'signin' ? 'Password' : 'Create password'}
-                  aria-label="Enter password"
-                  autoComplete={authMode === 'signin' ? 'current-password' : 'new-password'}
-                  maxLength={128}
-                  disabled={submitting}
-                  className="w-full rounded-xl border border-white/25 bg-[#090B12] py-2.5 pr-10 pl-4 text-base font-medium text-[#F8FAFC] placeholder:text-[#7E8799] transition-colors focus:border-[#FF3B5C] focus:outline-none sm:text-sm"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((s) => !s)}
-                  aria-label={showPassword ? 'Hide password' : 'Show password'}
-                  className="absolute top-1/2 right-2.5 flex h-7 w-7 -translate-y-1/2 cursor-pointer items-center justify-center rounded-md text-[#98A2B3] hover:text-white"
-                >
-                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                </button>
-              </div>
-              <button
-                type="submit"
-                disabled={!canSubmit}
-                aria-label={authMode === 'signin' ? 'Sign in to Web' : 'Create Web account'}
-                className={`flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-xl transition-colors ${
-                  canSubmit
-                    ? 'cursor-pointer bg-[#FF2D55] text-white shadow-[0_0_16px_-2px_rgba(255,45,85,0.7)] hover:bg-[#FF3B5C]'
-                    : 'cursor-not-allowed bg-white/10 text-[#6B7280]'
-                }`}
-              >
-                {submitting ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <ArrowRight className="h-4 w-4" strokeWidth={2.4} />
-                )}
-              </button>
-            </div>
-          </div>
+          <button
+            type="button"
+            onClick={() => void handleGoogleSignIn()}
+            disabled={googleLoading}
+            aria-label="Continue with Google"
+            className="mt-6 flex w-full cursor-pointer items-center justify-center gap-2.5 rounded-xl border border-[#DADCE0] bg-white px-4 py-3 text-sm font-medium text-[#1F1F1F] shadow-sm transition-colors hover:bg-[#F3F4F6] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF3B5C] disabled:cursor-not-allowed disabled:opacity-70"
+          >
+            {googleLoading ? (
+              <Loader2 className="h-[18px] w-[18px] animate-spin text-[#4285F4]" />
+            ) : (
+              <GoogleLogoIcon />
+            )}
+            <span>{googleLoading ? 'Connecting to Google...' : 'Continue with Google'}</span>
+          </button>
 
           {error && (
             <div
               role="alert"
               aria-live="polite"
-              className="mt-3 space-y-2 rounded-lg border border-[#FF3B5C]/45 bg-[#220B12] px-3 py-2 text-xs text-[#FCA5A5]"
+              className="mt-3.5 flex items-start gap-1.5 rounded-lg border border-[#FF3B5C]/45 bg-[#220B12] px-3 py-2 text-xs text-[#FCA5A5]"
             >
-              <div className="flex items-start gap-1.5">
-                <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                <span>{error}</span>
-              </div>
-              {missingAccount && authMode === 'signin' && (
-                <button
-                  type="button"
-                  disabled={submitting}
-                  onClick={() => {
-                    setAuthMode('create');
-                    void submitAuth('create');
-                  }}
-                  className="w-full cursor-pointer rounded-lg bg-[#FF2D55] px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#FF3B5C] disabled:opacity-60"
-                >
-                  Create &ldquo;{name.trim()}&rdquo; with this password
-                </button>
-              )}
+              <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+              <span>{error}</span>
             </div>
           )}
-        </form>
+        </div>
       </div>
     </div>
   );

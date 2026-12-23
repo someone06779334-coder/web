@@ -104,19 +104,41 @@ export function WebWhackGame() {
     setTargetKind(null);
   };
 
+  const timePct = Math.round((timeLeft / ROUND_SECONDS) * 100);
+
   return (
     <div className="flex flex-col gap-3 p-3.5">
-      <div className="flex items-center justify-between gap-2 text-xs text-[#98A2B3]">
-        <div className="flex items-center gap-3 font-mono tabular-nums">
-          <span className="silk-text-glow font-semibold">Score {score}</span>
-          <span className="text-[#F5BE6B]">Best {best}</span>
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#98A2B3]">
+        <div className="flex items-center gap-2 font-mono tabular-nums">
+          <span className="silk-text-glow rounded-lg border border-[#FF3B5C]/25 bg-[#190F14] px-2.5 py-0.5 font-semibold">
+            Score {score}
+          </span>
+          <span className="rounded-lg border border-[#E8A33D]/28 bg-[#16130E] px-2.5 py-0.5 text-[#F5BE6B]">
+            Best {best}
+          </span>
         </div>
-        <span className="font-mono tabular-nums">
+        <span
+          className={`font-mono tabular-nums ${
+            phase === 'playing' && timeLeft <= 6 ? 'font-bold text-[#FF3B5C]' : 'text-[#CBD5E1]'
+          }`}
+        >
           {phase === 'playing' ? `${timeLeft}s left` : 'Red +10 · Gold +25 · Avoid skull'}
         </span>
       </div>
 
-      <div className="flex flex-col items-center justify-center rounded-xl border border-white/12 bg-[#0A0C12] py-4">
+      {/* Countdown progress track */}
+      <div className="h-1 w-full overflow-hidden rounded-full bg-white/8" aria-hidden="true">
+        <div
+          className={`h-full rounded-full transition-all duration-300 ${
+            timeLeft <= 6
+              ? 'bg-gradient-to-r from-[#FF2D55] to-[#FF6B86]'
+              : 'bg-gradient-to-r from-[#E8A33D] to-[#FFE4A3]'
+          }`}
+          style={{ width: `${phase === 'idle' ? 100 : timePct}%` }}
+        />
+      </div>
+
+      <div className="game-stage flex flex-col items-center justify-center rounded-xl border border-white/12 px-4 py-5">
         <div className="grid grid-cols-3 gap-3">
           {Array.from({ length: 9 }).map((_, i) => {
             const isTarget = phase === 'playing' && activeCell === i && targetKind !== null;
@@ -134,28 +156,56 @@ export function WebWhackGame() {
                       : `${targetKind} spider target`
                     : `Web hole ${i + 1}`
                 }
-                className={`flex h-16 w-16 items-center justify-center rounded-xl border transition-all duration-100 sm:h-18 sm:w-18 ${
+                className={`relative flex h-17 w-17 items-center justify-center overflow-hidden rounded-2xl border transition-all duration-100 sm:h-19 sm:w-19 ${
                   isFlashing
                     ? flashCell.ok
-                      ? 'border-[#F5BE6B] bg-[#F5BE6B]/25'
-                      : 'border-[#FF2D55] bg-[#FF2D55]/35'
+                      ? 'scale-95 border-[#FFE4A3] bg-[#F5BE6B]/28 shadow-[0_0_24px_-2px_rgba(245,190,107,0.85)]'
+                      : 'scale-95 border-[#FF2D55] bg-[#FF2D55]/35 shadow-[0_0_24px_-2px_rgba(255,45,85,0.85)]'
                     : isTarget
                       ? targetKind === 'gold'
-                        ? 'cursor-pointer scale-105 border-[#FFD98E] bg-[#F5BE6B]/22 text-[#FFE4A3] shadow-[0_0_22px_-2px_rgba(245,190,107,0.85)]'
+                        ? 'cursor-pointer scale-105 border-[#FFD98E] bg-[radial-gradient(circle_at_center,rgba(245,190,107,0.34)_0%,rgba(28,22,10,0.95)_78%)] text-[#FFE4A3] shadow-[0_0_26px_-2px_rgba(245,190,107,0.9)]'
                         : targetKind === 'trap'
-                          ? 'cursor-pointer scale-105 border-white/40 bg-white/12 text-[#CBD5E1]'
-                          : 'cursor-pointer scale-105 border-[#FF3B5C] bg-[#FF2D55]/24 text-[#FF6B86] shadow-[0_0_22px_-2px_rgba(255,45,85,0.85)]'
-                      : 'cursor-default border-white/10 bg-[#12151F]'
+                          ? 'cursor-pointer scale-105 border-white/45 bg-[radial-gradient(circle_at_center,rgba(203,213,225,0.22)_0%,rgba(17,20,31,0.96)_78%)] text-[#E2E8F0] shadow-[0_0_18px_-4px_rgba(255,255,255,0.35)]'
+                          : 'cursor-pointer scale-105 border-[#FF3B5C] bg-[radial-gradient(circle_at_center,rgba(255,45,85,0.34)_0%,rgba(26,10,16,0.95)_78%)] text-[#FF7A93] shadow-[0_0_26px_-2px_rgba(255,45,85,0.9)]'
+                      : 'cursor-default border-white/10 bg-[radial-gradient(circle_at_center,#07090F_0%,#111521_100%)] shadow-[inset_0_4px_12px_rgba(0,0,0,0.82)]'
                 }`}
               >
+                {/* Faint recessed web rings inside each pit */}
+                <svg
+                  viewBox="0 0 60 60"
+                  className="pointer-events-none absolute inset-0 h-full w-full opacity-25"
+                  aria-hidden="true"
+                >
+                  <g stroke="#94A3B8" strokeWidth="0.9" fill="none">
+                    <circle cx="30" cy="30" r="12" />
+                    <circle cx="30" cy="30" r="22" strokeOpacity="0.6" />
+                    <line x1="30" y1="4" x2="30" y2="56" strokeOpacity="0.45" />
+                    <line x1="4" y1="30" x2="56" y2="30" strokeOpacity="0.45" />
+                  </g>
+                </svg>
+
                 {isTarget ? (
                   targetKind === 'trap' ? (
-                    <Skull className="h-7 w-7" />
+                    <Skull className="game-pop-in relative h-8 w-8 drop-shadow-[0_0_8px_rgba(255,255,255,0.45)]" />
                   ) : (
-                    <Bug className="h-7 w-7" />
+                    <Bug
+                      className={`game-pop-in relative h-8 w-8 ${
+                        targetKind === 'gold'
+                          ? 'drop-shadow-[0_0_10px_rgba(245,190,107,0.85)]'
+                          : 'drop-shadow-[0_0_10px_rgba(255,45,85,0.85)]'
+                      }`}
+                    />
                   )
+                ) : isFlashing ? (
+                  <span
+                    className={`game-pop-in relative font-mono text-xs font-bold ${
+                      flashCell.ok ? 'text-[#FFE4A3]' : 'text-[#FF99AD]'
+                    }`}
+                  >
+                    {flashCell.ok ? 'HIT!' : 'OUCH'}
+                  </span>
                 ) : (
-                  <span className="h-1.5 w-1.5 rounded-full bg-white/18" />
+                  <span className="relative h-1.5 w-1.5 rounded-full bg-white/15" />
                 )}
               </button>
             );
@@ -165,14 +215,14 @@ export function WebWhackGame() {
         {(phase === 'idle' || phase === 'over') && (
           <div className="mt-4 flex flex-col items-center gap-2">
             {phase === 'over' && (
-              <p className="silk-text-glow font-display text-sm font-semibold">
+              <p className="silk-text-glow game-pop-in font-display text-sm font-semibold">
                 Time&apos;s up · Final score {score}
               </p>
             )}
             <button
               type="button"
               onClick={startGame}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-[#E8A33D] px-4 py-1.5 text-xs font-semibold text-[#090A0F] transition-colors hover:bg-[#F5BE6B]"
+              className="arcade-btn-gold inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-4 py-1.5 text-xs font-semibold"
             >
               {phase === 'over' ? (
                 <>

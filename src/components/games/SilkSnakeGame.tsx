@@ -113,7 +113,7 @@ export function SilkSnakeGame() {
     let rafId = 0;
     let lastTs = performance.now();
 
-    const draw = () => {
+    const draw = (now: number) => {
       const size = 240;
       const cell = size / GRID;
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -123,59 +123,123 @@ export function SilkSnakeGame() {
       }
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-      // Background grid
-      ctx.fillStyle = '#0A0C12';
+      // Atmospheric dark obsidian canvas with soft radial glow
+      const bg = ctx.createRadialGradient(size / 2, size / 2, 12, size / 2, size / 2, size * 0.78);
+      bg.addColorStop(0, '#131624');
+      bg.addColorStop(1, '#080A10');
+      ctx.fillStyle = bg;
       ctx.fillRect(0, 0, size, size);
-      ctx.strokeStyle = 'rgba(214, 222, 234, 0.05)';
-      ctx.lineWidth = 1;
-      for (let i = 1; i < GRID; i++) {
-        ctx.beginPath();
-        ctx.moveTo(i * cell, 0);
-        ctx.lineTo(i * cell, size);
-        ctx.stroke();
-        ctx.beginPath();
-        ctx.moveTo(0, i * cell);
-        ctx.lineTo(size, i * cell);
-        ctx.stroke();
+
+      // Subtle checkerboard depth
+      for (let y = 0; y < GRID; y++) {
+        for (let x = 0; x < GRID; x++) {
+          if ((x + y) % 2 === 0) {
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.018)';
+            ctx.fillRect(x * cell, y * cell, cell, cell);
+          }
+        }
+      }
+
+      // Delicate intersection dots
+      ctx.fillStyle = 'rgba(214, 222, 234, 0.09)';
+      for (let y = 1; y < GRID; y++) {
+        for (let x = 1; x < GRID; x++) {
+          ctx.fillRect(x * cell - 0.6, y * cell - 0.6, 1.2, 1.2);
+        }
       }
 
       const s = stateRef.current;
 
-      // Food dewdrop
+      // Pulsing golden dewdrop food with subtle glint rays
       const fx = (s.food.x + 0.5) * cell;
       const fy = (s.food.y + 0.5) * cell;
-      const glow = ctx.createRadialGradient(fx, fy, 1, fx, fy, cell * 0.85);
-      glow.addColorStop(0, 'rgba(255, 224, 153, 0.95)');
-      glow.addColorStop(0.5, 'rgba(232, 163, 61, 0.45)');
+      const pulse = 1 + Math.sin(now * 0.0065) * 0.14;
+      const glow = ctx.createRadialGradient(fx, fy, 1, fx, fy, cell * 1.15 * pulse);
+      glow.addColorStop(0, 'rgba(255, 236, 179, 0.95)');
+      glow.addColorStop(0.45, 'rgba(232, 163, 61, 0.42)');
       glow.addColorStop(1, 'rgba(232, 163, 61, 0)');
       ctx.fillStyle = glow;
       ctx.beginPath();
-      ctx.arc(fx, fy, cell * 0.85, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#FFE4A3';
-      ctx.beginPath();
-      ctx.arc(fx, fy, cell * 0.34, 0, Math.PI * 2);
+      ctx.arc(fx, fy, cell * 1.15 * pulse, 0, Math.PI * 2);
       ctx.fill();
 
-      // Snake segments
-      s.snake.forEach((seg, idx) => {
-        const px = seg.x * cell + 1.5;
-        const py = seg.y * cell + 1.5;
-        const side = cell - 3;
-        if (idx === 0) {
-          ctx.fillStyle = '#FF2D55';
-          ctx.shadowColor = 'rgba(255, 45, 85, 0.85)';
-          ctx.shadowBlur = 10;
-        } else {
-          const fade = Math.max(0.35, 1 - idx / (s.snake.length + 4));
-          ctx.fillStyle = `rgba(255, 59, 92, ${fade})`;
-          ctx.shadowBlur = 0;
+      ctx.fillStyle = '#F5BE6B';
+      ctx.beginPath();
+      ctx.arc(fx, fy, cell * 0.36 * pulse, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#FFF7DB';
+      ctx.beginPath();
+      ctx.arc(fx - cell * 0.1, fy - cell * 0.1, cell * 0.14, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Connected glossy silk body behind individual segments
+      if (s.snake.length > 1) {
+        ctx.save();
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        for (let i = s.snake.length - 1; i >= 1; i--) {
+          const a = s.snake[i];
+          const b = s.snake[i - 1];
+          const t = 1 - i / (s.snake.length + 3);
+          ctx.strokeStyle = `rgba(255, 45, 85, ${Math.max(0.32, t * 0.95)})`;
+          ctx.lineWidth = Math.max(cell * 0.48, (cell - 3) * (0.58 + 0.42 * t));
+          ctx.beginPath();
+          ctx.moveTo((a.x + 0.5) * cell, (a.y + 0.5) * cell);
+          ctx.lineTo((b.x + 0.5) * cell, (b.y + 0.5) * cell);
+          ctx.stroke();
         }
-        ctx.beginPath();
-        ctx.roundRect(px, py, side, side, 4);
-        ctx.fill();
-        ctx.shadowBlur = 0;
-      });
+        ctx.restore();
+      }
+
+      // Snake segments (head with glow + directional eyes)
+      for (let idx = s.snake.length - 1; idx >= 0; idx--) {
+        const seg = s.snake[idx];
+        const cx = (seg.x + 0.5) * cell;
+        const cy = (seg.y + 0.5) * cell;
+        if (idx === 0) {
+          const headGlow = ctx.createRadialGradient(cx, cy, 1, cx, cy, cell * 0.95);
+          headGlow.addColorStop(0, 'rgba(255, 59, 92, 0.55)');
+          headGlow.addColorStop(1, 'rgba(255, 59, 92, 0)');
+          ctx.fillStyle = headGlow;
+          ctx.beginPath();
+          ctx.arc(cx, cy, cell * 0.95, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = '#FF2D55';
+          ctx.beginPath();
+          ctx.roundRect(seg.x * cell + 1, seg.y * cell + 1, cell - 2, cell - 2, 5.5);
+          ctx.fill();
+
+          // Glossy highlight strip on head
+          ctx.fillStyle = 'rgba(255, 224, 232, 0.35)';
+          ctx.beginPath();
+          ctx.arc(cx - 2, cy - 2.2, 2.2, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Directional eyes
+          const ex = s.dir.x * 2.6;
+          const ey = s.dir.y * 2.6;
+          const px = -s.dir.y * 2.8;
+          const py = s.dir.x * 2.8;
+          ctx.fillStyle = '#FFF5F7';
+          ctx.beginPath();
+          ctx.arc(cx + ex + px, cy + ey + py, 1.8, 0, Math.PI * 2);
+          ctx.arc(cx + ex - px, cy + ey - py, 1.8, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#12080D';
+          ctx.beginPath();
+          ctx.arc(cx + ex * 1.18 + px, cy + ey * 1.18 + py, 0.9, 0, Math.PI * 2);
+          ctx.arc(cx + ex * 1.18 - px, cy + ey * 1.18 - py, 0.9, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          const fade = Math.max(0.32, 1 - idx / (s.snake.length + 3));
+          const inset = idx > s.snake.length - 3 ? 2.6 : 2;
+          ctx.fillStyle = idx % 2 === 0 ? `rgba(255, 86, 118, ${fade})` : `rgba(225, 29, 72, ${fade})`;
+          ctx.beginPath();
+          ctx.arc(cx, cy, (cell - inset * 2) * 0.48, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
     };
 
     const tick = (now: number) => {
@@ -216,7 +280,7 @@ export function SilkSnakeGame() {
         }
       }
 
-      draw();
+      draw(now);
       rafId = requestAnimationFrame(tick);
     };
 
@@ -224,28 +288,35 @@ export function SilkSnakeGame() {
     return () => cancelAnimationFrame(rafId);
   }, []);
 
+  const dpadBtn =
+    'flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl border border-white/12 bg-gradient-to-b from-[#1A1F2E] to-[#10131C] text-[#E8ECF2] shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_4px_10px_-4px_rgba(0,0,0,0.7)] transition-all hover:border-[#E8A33D]/60 hover:text-[#FFE4A3] active:translate-y-0.5 active:scale-95';
+
   return (
-    <div className="flex flex-col gap-2.5 p-3.5">
+    <div className="flex flex-col gap-3 p-3.5">
       <div className="flex items-center justify-between gap-2 text-xs text-[#98A2B3]">
-        <div className="flex items-center gap-3 font-mono tabular-nums">
-          <span className="silk-text-glow font-semibold">Score {score}</span>
-          <span className="text-[#F5BE6B]">Best {best}</span>
+        <div className="flex items-center gap-2 font-mono tabular-nums">
+          <span className="silk-text-glow rounded-lg border border-[#FF3B5C]/25 bg-[#190F14] px-2.5 py-0.5 font-semibold">
+            Score {score}
+          </span>
+          <span className="rounded-lg border border-[#E8A33D]/28 bg-[#16130E] px-2.5 py-0.5 text-[#F5BE6B]">
+            Best {best}
+          </span>
         </div>
-        <span>Arrow / WASD or D-pad</span>
+        <span className="text-[#CBD5E1]">Arrow / WASD or D-pad</span>
       </div>
 
-      <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-white/12 bg-[#0A0C12] p-3.5 sm:flex-row sm:gap-6">
-        <div className="relative h-[220px] w-[220px] overflow-hidden rounded-lg border border-white/12 sm:h-[240px] sm:w-[240px]">
+      <div className="game-stage flex flex-col items-center justify-center gap-4 rounded-xl border border-white/12 p-4 sm:flex-row sm:gap-7">
+        <div className="relative h-[224px] w-[224px] overflow-hidden rounded-xl border border-[#FF3B5C]/30 bg-[#080A10] shadow-[0_14px_34px_-14px_rgba(0,0,0,0.9),0_0_24px_-12px_rgba(255,45,85,0.4)] sm:h-[244px] sm:w-[244px]">
           <canvas ref={canvasRef} className="h-full w-full" />
           {phase !== 'playing' && (
-            <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-[#090A0F]/72 backdrop-blur-[2px]">
-              <p className="silk-text-glow font-display text-base font-semibold">
+            <div className="absolute inset-0 flex flex-col items-center justify-center gap-2.5 bg-[#090A0F]/76 backdrop-blur-[3px]">
+              <p className="silk-text-glow font-display text-lg font-bold">
                 {phase === 'over' ? `Game Over · ${score}` : 'Silk Snake'}
               </p>
               <button
                 type="button"
                 onClick={startGame}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-[#E8A33D] px-3.5 py-1.5 text-xs font-semibold text-[#090A0F] transition-colors hover:bg-[#F5BE6B]"
+                className="arcade-btn-gold inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-4 py-1.5 text-xs font-semibold"
               >
                 {phase === 'over' ? (
                   <>
@@ -260,14 +331,14 @@ export function SilkSnakeGame() {
           )}
         </div>
 
-        {/* Touch/click D-pad */}
+        {/* Touch/click tactile D-pad */}
         <div className="grid grid-cols-3 gap-1.5">
           <div />
           <button
             type="button"
             aria-label="Move up"
             onClick={() => setDirection(0, -1)}
-            className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-lg border border-white/14 bg-[#141722] text-[#E8ECF2] hover:border-[#E8A33D]/55 hover:text-[#F5BE6B]"
+            className={dpadBtn}
           >
             <ArrowUp className="h-4 w-4" />
           </button>
@@ -276,7 +347,7 @@ export function SilkSnakeGame() {
             type="button"
             aria-label="Move left"
             onClick={() => setDirection(-1, 0)}
-            className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-lg border border-white/14 bg-[#141722] text-[#E8ECF2] hover:border-[#E8A33D]/55 hover:text-[#F5BE6B]"
+            className={dpadBtn}
           >
             <ArrowLeft className="h-4 w-4" />
           </button>
@@ -284,7 +355,7 @@ export function SilkSnakeGame() {
             type="button"
             aria-label="Move down"
             onClick={() => setDirection(0, 1)}
-            className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-lg border border-white/14 bg-[#141722] text-[#E8ECF2] hover:border-[#E8A33D]/55 hover:text-[#F5BE6B]"
+            className={dpadBtn}
           >
             <ArrowDown className="h-4 w-4" />
           </button>
@@ -292,7 +363,7 @@ export function SilkSnakeGame() {
             type="button"
             aria-label="Move right"
             onClick={() => setDirection(1, 0)}
-            className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-lg border border-white/14 bg-[#141722] text-[#E8ECF2] hover:border-[#E8A33D]/55 hover:text-[#F5BE6B]"
+            className={dpadBtn}
           >
             <ArrowRight className="h-4 w-4" />
           </button>

@@ -109,72 +109,128 @@ export function PlinkoGame() {
       const { width: w, height: h, pegs } = world;
 
       ctx.clearRect(0, 0, w, h);
-      ctx.fillStyle = '#0A0C12';
+      const bg = ctx.createRadialGradient(w * 0.5, 16, 10, w * 0.5, h * 0.55, Math.max(w, h) * 0.72);
+      bg.addColorStop(0, '#161A2B');
+      bg.addColorStop(0.6, '#0C0F18');
+      bg.addColorStop(1, '#080A10');
+      ctx.fillStyle = bg;
       ctx.fillRect(0, 0, w, h);
-
-      // Draw pegs
-      for (const peg of pegs) {
-        if (peg.glow > 0) peg.glow = Math.max(0, peg.glow - dt * 3.5);
-        if (peg.glow > 0.01) {
-          const halo = ctx.createRadialGradient(peg.x, peg.y, 1, peg.x, peg.y, 12);
-          halo.addColorStop(0, `rgba(245, 190, 107, ${peg.glow * 0.75})`);
-          halo.addColorStop(1, 'rgba(245, 190, 107, 0)');
-          ctx.fillStyle = halo;
-          ctx.beginPath();
-          ctx.arc(peg.x, peg.y, 12, 0, Math.PI * 2);
-          ctx.fill();
-        }
-        ctx.fillStyle = peg.glow > 0.1 ? '#FFE4A3' : '#CBD5E1';
-        ctx.beginPath();
-        ctx.arc(peg.x, peg.y, 3.2, 0, Math.PI * 2);
-        ctx.fill();
-      }
 
       // Compute bucket bounds matching bottom row
       const mults = MULTIPLIERS[risk];
       const bucketCount = mults.length;
       const maxCols = ROWS + 2;
       const colStep = Math.min(38, (w - 48) / (maxCols - 1));
-      const boardSpan = (bucketCount) * colStep;
+      const boardSpan = bucketCount * colStep;
       const boardLeft = (w - boardSpan) / 2;
-      const bucketY = h - 30;
+      const bucketY = h - 32;
+
+      // Subtle side guide rails along pyramid
+      ctx.save();
+      ctx.strokeStyle = 'rgba(245, 190, 107, 0.14)';
+      ctx.lineWidth = 1.2;
+      ctx.setLineDash([3, 6]);
+      ctx.beginPath();
+      ctx.moveTo(w / 2 - colStep * 1.15, 22);
+      ctx.lineTo(boardLeft - 4, bucketY - 4);
+      ctx.moveTo(w / 2 + colStep * 1.15, 22);
+      ctx.lineTo(boardLeft + boardSpan + 4, bucketY - 4);
+      ctx.stroke();
+      ctx.restore();
+
+      // Drop chute marker at top center
+      ctx.fillStyle = 'rgba(245, 190, 107, 0.38)';
+      ctx.beginPath();
+      ctx.moveTo(w / 2 - 7, 4);
+      ctx.lineTo(w / 2 + 7, 4);
+      ctx.lineTo(w / 2, 12);
+      ctx.closePath();
+      ctx.fill();
+
+      // Draw beveled metallic pegs with impact ripple ring
+      for (const peg of pegs) {
+        if (peg.glow > 0) peg.glow = Math.max(0, peg.glow - dt * 3.2);
+        if (peg.glow > 0.01) {
+          const halo = ctx.createRadialGradient(peg.x, peg.y, 1, peg.x, peg.y, 15);
+          halo.addColorStop(0, `rgba(255, 228, 163, ${peg.glow * 0.8})`);
+          halo.addColorStop(1, 'rgba(245, 190, 107, 0)');
+          ctx.fillStyle = halo;
+          ctx.beginPath();
+          ctx.arc(peg.x, peg.y, 15, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.strokeStyle = `rgba(255, 228, 163, ${peg.glow * 0.65})`;
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.arc(peg.x, peg.y, 5 + (1 - peg.glow) * 10, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.fillStyle = peg.glow > 0.12 ? '#FFF3CC' : '#94A3B8';
+        ctx.beginPath();
+        ctx.arc(peg.x, peg.y, 3.4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = peg.glow > 0.12 ? '#FFFFFF' : '#E2E8F0';
+        ctx.beginPath();
+        ctx.arc(peg.x - 0.9, peg.y - 0.9, 1.15, 0, Math.PI * 2);
+        ctx.fill();
+      }
 
       if (world.bucketFlashAlpha > 0) {
         world.bucketFlashAlpha = Math.max(0, world.bucketFlashAlpha - dt * 2.5);
       }
 
-      // Draw multiplier buckets
+      // Draw beveled multiplier buckets
       for (let i = 0; i < bucketCount; i++) {
         const mult = mults[i];
         const bx = boardLeft + i * colStep + 2;
         const bw = colStep - 4;
         const isFlashing = world.bucketFlashIdx === i && world.bucketFlashAlpha > 0.02;
+        const flashLift = isFlashing ? world.bucketFlashAlpha * 3 : 0;
         const isBig = mult >= 4;
         const isMid = mult >= 1 && mult < 4;
 
-        ctx.fillStyle = isFlashing
-          ? 'rgba(255, 224, 153, 0.95)'
+        if (isFlashing) {
+          ctx.save();
+          ctx.shadowColor = 'rgba(255, 228, 163, 0.9)';
+          ctx.shadowBlur = 16;
+        }
+
+        const bucketGrad = ctx.createLinearGradient(bx, bucketY + flashLift, bx, bucketY + 24 + flashLift);
+        if (isFlashing) {
+          bucketGrad.addColorStop(0, '#FFF0B8');
+          bucketGrad.addColorStop(1, '#E8A33D');
+        } else if (isBig) {
+          bucketGrad.addColorStop(0, '#FF3B5C');
+          bucketGrad.addColorStop(1, '#B31538');
+        } else if (isMid) {
+          bucketGrad.addColorStop(0, 'rgba(245, 190, 107, 0.45)');
+          bucketGrad.addColorStop(1, 'rgba(180, 112, 22, 0.32)');
+        } else {
+          bucketGrad.addColorStop(0, 'rgba(148, 163, 184, 0.22)');
+          bucketGrad.addColorStop(1, 'rgba(51, 65, 85, 0.28)');
+        }
+
+        ctx.fillStyle = bucketGrad;
+        ctx.strokeStyle = isFlashing
+          ? '#FFF5D6'
           : isBig
-            ? 'rgba(255, 45, 85, 0.72)'
+            ? 'rgba(255, 145, 165, 0.8)'
             : isMid
-              ? 'rgba(232, 163, 61, 0.35)'
-              : 'rgba(148, 163, 184, 0.16)';
-        ctx.strokeStyle = isBig
-          ? 'rgba(255, 92, 119, 0.9)'
-          : isMid
-            ? 'rgba(245, 190, 107, 0.6)'
-            : 'rgba(255, 255, 255, 0.16)';
+              ? 'rgba(245, 190, 107, 0.6)'
+              : 'rgba(255, 255, 255, 0.16)';
         ctx.lineWidth = 1;
         ctx.beginPath();
-        ctx.roundRect(bx, bucketY, bw, 22, 5);
+        ctx.roundRect(bx, bucketY + flashLift, bw, 23, 6);
         ctx.fill();
         ctx.stroke();
 
+        if (isFlashing) ctx.restore();
+
         ctx.fillStyle = isFlashing ? '#090A0F' : '#F8FAFC';
-        ctx.font = '600 9.5px "IBM Plex Mono", monospace';
+        ctx.font = '700 9.5px "IBM Plex Mono", monospace';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(`${mult}x`, bx + bw / 2, bucketY + 11.5);
+        ctx.fillText(`${mult}x`, bx + bw / 2, bucketY + 11.5 + flashLift);
       }
 
       // Update & draw balls
@@ -230,19 +286,32 @@ export function PlinkoGame() {
           continue;
         }
 
-        // Draw glowing crimson-gold ball
-        const glow = ctx.createRadialGradient(b.x, b.y, 1, b.x, b.y, 10);
-        glow.addColorStop(0, 'rgba(255, 224, 153, 1)');
-        glow.addColorStop(0.55, 'rgba(255, 45, 85, 0.75)');
+        // Faint motion trail behind falling ball
+        ctx.strokeStyle = 'rgba(245, 190, 107, 0.32)';
+        ctx.lineWidth = 4;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(b.x, b.y);
+        ctx.lineTo(b.x - b.vx * 0.032, b.y - b.vy * 0.032);
+        ctx.stroke();
+
+        // Draw glossy glowing crimson-gold ball
+        const glow = ctx.createRadialGradient(b.x, b.y, 1, b.x, b.y, 12);
+        glow.addColorStop(0, 'rgba(255, 232, 168, 1)');
+        glow.addColorStop(0.5, 'rgba(255, 45, 85, 0.72)');
         glow.addColorStop(1, 'rgba(255, 45, 85, 0)');
         ctx.fillStyle = glow;
         ctx.beginPath();
-        ctx.arc(b.x, b.y, 10, 0, Math.PI * 2);
+        ctx.arc(b.x, b.y, 12, 0, Math.PI * 2);
         ctx.fill();
 
         ctx.fillStyle = '#FFE4A3';
         ctx.beginPath();
-        ctx.arc(b.x, b.y, 4.8, 0, Math.PI * 2);
+        ctx.arc(b.x, b.y, 5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#FFFFFF';
+        ctx.beginPath();
+        ctx.arc(b.x - 1.5, b.y - 1.6, 1.5, 0, Math.PI * 2);
         ctx.fill();
 
         alive.push(b);
@@ -276,15 +345,17 @@ export function PlinkoGame() {
   };
 
   return (
-    <div className="flex flex-col gap-2.5 p-3.5">
+    <div className="flex flex-col gap-3 p-3.5">
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-        <div className="flex items-center gap-3 font-mono tabular-nums">
-          <span className="text-[#F5BE6B] font-semibold">Credits {credits}</span>
+        <div className="flex items-center gap-2 font-mono tabular-nums">
+          <span className="rounded-lg border border-[#E8A33D]/28 bg-[#16130E] px-2.5 py-1 font-semibold text-[#F5BE6B]">
+            Credits {credits}
+          </span>
           {credits < 25 && (
             <button
               type="button"
               onClick={refill}
-              className="inline-flex cursor-pointer items-center gap-1 text-[#FFE4A3] underline decoration-[#F5BE6B]/50 hover:text-white"
+              className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-[#F5BE6B]/35 bg-[#F5BE6B]/10 px-2 py-1 text-[#FFE4A3] transition-colors hover:bg-[#F5BE6B]/20"
             >
               <RotateCcw className="h-3 w-3" />
               Refill 1000
@@ -296,8 +367,12 @@ export function PlinkoGame() {
           {lastHits.map((h) => (
             <span
               key={h.id}
-              className={`font-mono text-[11px] font-semibold tabular-nums ${
-                h.mult >= 4 ? 'silk-text-glow' : h.mult >= 1 ? 'text-[#F5BE6B]' : 'text-[#8D97A8]'
+              className={`game-pop-in rounded-md border px-1.5 py-0.5 font-mono text-[10px] font-bold tabular-nums ${
+                h.mult >= 4
+                  ? 'border-[#FF3B5C]/60 bg-[#FF2D55]/25 text-[#FFE4EA]'
+                  : h.mult >= 1
+                    ? 'border-[#E8A33D]/40 bg-[#E8A33D]/15 text-[#FFE4A3]'
+                    : 'border-white/10 bg-white/[0.04] text-[#8D97A8]'
               }`}
             >
               {h.mult}x
@@ -306,7 +381,7 @@ export function PlinkoGame() {
         </div>
       </div>
 
-      <div className="relative h-[245px] w-full overflow-hidden rounded-xl border border-white/12 bg-[#0A0C12]">
+      <div className="relative h-[250px] w-full overflow-hidden rounded-xl border border-white/14 bg-[#080A10] shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_16px_38px_-18px_rgba(0,0,0,0.9)]">
         <canvas ref={canvasRef} className="h-full w-full" />
         {bucketFlash && bucketFlash.idx >= 0 && (
           <span className="sr-only">Landed in bucket {bucketFlash.idx + 1}</span>
@@ -314,14 +389,14 @@ export function PlinkoGame() {
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-1 rounded-lg bg-[#0A0C12] p-0.5">
+        <div className="flex items-center gap-1 rounded-lg border border-white/10 bg-[#0A0C12] p-0.5">
           {(['low', 'medium', 'high'] as RiskLevel[]).map((r) => (
             <button
               key={r}
               type="button"
               onClick={() => setRisk(r)}
               className={`cursor-pointer rounded-md px-2.5 py-1 text-xs font-medium capitalize transition-colors ${
-                risk === r ? 'bg-[#1D212E] text-[#F5BE6B]' : 'text-[#8D97A8] hover:text-white'
+                risk === r ? 'bg-[#1F2433] text-[#F5BE6B]' : 'text-[#8D97A8] hover:text-white'
               }`}
             >
               {r}
@@ -335,10 +410,10 @@ export function PlinkoGame() {
               key={amt}
               type="button"
               onClick={() => setWager(amt)}
-              className={`cursor-pointer rounded-md px-2 py-1 font-mono text-xs tabular-nums transition-colors ${
+              className={`cursor-pointer rounded-md border px-2.5 py-1 font-mono text-xs tabular-nums transition-all ${
                 wager === amt
-                  ? 'bg-[#FF2D55]/25 text-[#FFE4EA] border border-[#FF3B5C]/50'
-                  : 'border border-white/10 bg-[#141722] text-[#98A2B3] hover:text-white'
+                  ? 'border-[#FF3B5C]/65 bg-[#FF2D55]/22 text-[#FFE4EA]'
+                  : 'border-white/10 bg-[#141722] text-[#98A2B3] hover:border-white/22 hover:text-white'
               }`}
             >
               {amt}
@@ -350,9 +425,9 @@ export function PlinkoGame() {
           type="button"
           onClick={dropBall}
           disabled={credits < 1}
-          className={`rounded-lg px-4 py-1.5 text-xs font-semibold transition-colors ${
+          className={`rounded-lg px-4 py-1.5 text-xs font-semibold ${
             credits >= 1
-              ? 'cursor-pointer bg-[#E8A33D] text-[#090A0F] hover:bg-[#F5BE6B]'
+              ? 'arcade-btn-gold cursor-pointer'
               : 'cursor-not-allowed bg-white/8 text-[#636C7E]'
           }`}
         >

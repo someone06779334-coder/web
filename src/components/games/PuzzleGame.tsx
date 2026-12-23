@@ -233,9 +233,13 @@ export function PuzzleGame() {
       </div>
 
       {/* Main layout: board + side preview/stats */}
-      <div className="flex flex-col items-center gap-4 sm:flex-row sm:items-start sm:justify-center">
+      <div className="game-stage flex flex-col items-center gap-4 rounded-xl border border-white/12 p-4 sm:flex-row sm:items-start sm:justify-center">
         {/* Interactive image puzzle board */}
-        <div className="relative w-full max-w-[330px] overflow-hidden rounded-2xl border-2 border-[#E8A33D]/55 bg-[#0A0C12] p-1.5 shadow-[0_20px_48px_-16px_rgba(0,0,0,0.9)]">
+        <div
+          className={`relative w-full max-w-[332px] overflow-hidden rounded-2xl border-2 bg-gradient-to-b from-[#1E1A14] to-[#0B0D14] p-2 shadow-[0_24px_54px_-16px_rgba(0,0,0,0.92),inset_0_1px_0_rgba(245,190,107,0.22)] transition-colors ${
+            won ? 'border-[#FACC15] shadow-[0_0_34px_-8px_rgba(250,204,21,0.55)]' : 'border-[#E8A33D]/55'
+          }`}
+        >
           {peeking ? (
             <img
               src={activeArt.src}
@@ -267,14 +271,14 @@ export function PuzzleGame() {
                     }}
                     onDragEnd={() => setDragIdx(null)}
                     aria-label={`Puzzle piece ${slotIdx + 1}`}
-                    className={`relative cursor-pointer overflow-hidden bg-no-repeat transition-transform focus-visible:outline-none ${
+                    className={`relative cursor-pointer overflow-hidden bg-no-repeat shadow-[inset_0_1px_0_rgba(255,255,255,0.14)] transition-all duration-150 focus-visible:outline-none ${
                       won
-                        ? 'rounded-none border-0'
+                        ? 'rounded-none border-0 shadow-none'
                         : isSelected
-                          ? 'z-10 scale-[0.95] rounded-md ring-2 ring-[#FACC15]'
+                          ? 'z-10 scale-[0.94] rounded-md ring-2 ring-[#FACC15] shadow-[0_0_18px_rgba(250,204,21,0.65)]'
                           : isCorrect
-                            ? 'rounded-md ring-1 ring-[#FACC15]/55'
-                            : 'rounded-md ring-1 ring-white/15 hover:brightness-110'
+                            ? 'rounded-md ring-1 ring-[#FACC15]/60'
+                            : 'rounded-md ring-1 ring-white/15 hover:scale-[1.02] hover:brightness-110'
                     }`}
                     style={{
                       backgroundImage: `url(${activeArt.src})`,
@@ -288,9 +292,9 @@ export function PuzzleGame() {
           )}
 
           {won && (
-            <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-between gap-2 bg-gradient-to-t from-[#090A0F]/95 via-[#090A0F]/80 to-transparent px-3.5 pt-8 pb-3">
+            <div className="game-pop-in pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-between gap-2 bg-gradient-to-t from-[#090A0F]/96 via-[#090A0F]/82 to-transparent px-4 pt-10 pb-3.5">
               <div className="flex items-center gap-2">
-                <Trophy className="h-5 w-5 text-[#FACC15]" />
+                <Trophy className="h-5 w-5 text-[#FACC15] drop-shadow-[0_0_10px_rgba(250,204,21,0.6)]" />
                 <div className="text-left">
                   <p className="font-display text-sm font-bold text-[#FEF08A]">Solved!</p>
                   <p className="font-mono text-[10px] text-[#CBD5E1]">
@@ -301,7 +305,7 @@ export function PuzzleGame() {
               <button
                 type="button"
                 onClick={() => resetPuzzle(size, (artIdx + 1) % DEFAULT_ART.length)}
-                className="pointer-events-auto inline-flex cursor-pointer items-center gap-1 rounded-lg border border-[#FACC15] bg-[#FACC15] px-2.5 py-1 text-[11px] font-semibold text-[#111827] hover:bg-[#FDE047]"
+                className="arcade-btn-gold pointer-events-auto inline-flex cursor-pointer items-center gap-1 rounded-lg px-3 py-1 text-[11px] font-semibold"
               >
                 <span>Next</span>
                 <ChevronRight className="h-3.5 w-3.5" />
@@ -311,8 +315,8 @@ export function PuzzleGame() {
         </div>
 
         {/* Compact side reference image + stats + controls */}
-        <div className="flex w-full max-w-[200px] flex-col items-center gap-2.5 rounded-2xl border border-white/10 bg-[#12151F]/90 p-3 text-center text-xs">
-          <div className="w-full overflow-hidden rounded-xl border border-white/15">
+        <div className="flex w-full max-w-[208px] flex-col items-center gap-2.5 rounded-2xl border border-white/12 bg-gradient-to-b from-[#171B2B]/92 to-[#0F121D]/92 p-3 text-center text-xs shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]">
+          <div className="w-full overflow-hidden rounded-xl border border-[#E8A33D]/30 shadow-inner">
             <img
               src={activeArt.src}
               alt={`Target: ${activeArt.label}`}
@@ -320,34 +324,47 @@ export function PuzzleGame() {
             />
           </div>
 
+          <div className="h-1 w-full overflow-hidden rounded-full bg-white/8" aria-hidden="true">
+            <div
+              className="h-full rounded-full bg-gradient-to-r from-[#FF2D55] via-[#E8A33D] to-[#FFE4A3] transition-all duration-300"
+              style={{ width: `${Math.round((correctCount / totalCount) * 100)}%` }}
+            />
+          </div>
+
           <p className="text-[11px] text-[#98A2B3]">
             Tap or drag any two pieces to swap them.
           </p>
 
-          <div className="grid w-full grid-cols-2 gap-1.5 border-t border-white/8 pt-2 font-mono text-[11px] tabular-nums">
-            <div className="text-left text-[#CBD5E1]">
-              Placed: <span className="text-[#FEF08A]">{correctCount}/{totalCount}</span>
+          <div className="grid w-full grid-cols-2 gap-1.5 font-mono text-[11px] tabular-nums">
+            <div className="rounded-lg border border-white/8 bg-[#0B0D14]/80 px-2 py-1 text-left text-[#98A2B3]">
+              <span className="block text-[9px] uppercase">Placed</span>
+              <span className="text-[#FEF08A]">{correctCount}/{totalCount}</span>
             </div>
-            <div className="text-right text-[#CBD5E1]">
-              Swaps: <span className="text-white">{moves}</span>
+            <div className="rounded-lg border border-white/8 bg-[#0B0D14]/80 px-2 py-1 text-right text-[#98A2B3]">
+              <span className="block text-[9px] uppercase">Swaps</span>
+              <span className="text-white">{moves}</span>
             </div>
-            <div className="flex items-center gap-1 text-left text-[#F5BE6B]">
-              <Timer className="h-3 w-3" />
-              {formatTime(seconds)}
+            <div className="rounded-lg border border-white/8 bg-[#0B0D14]/80 px-2 py-1 text-left text-[#F5BE6B]">
+              <span className="block text-[9px] uppercase text-[#98A2B3]">Time</span>
+              <span className="inline-flex items-center gap-1">
+                <Timer className="h-3 w-3" />
+                {formatTime(seconds)}
+              </span>
             </div>
-            <div className="text-right text-[#98A2B3]">
-              Best: {best[bestKey] ?? '—'}
+            <div className="rounded-lg border border-white/8 bg-[#0B0D14]/80 px-2 py-1 text-right text-[#98A2B3]">
+              <span className="block text-[9px] uppercase">Best</span>
+              <span className="text-[#E2E8F0]">{best[bestKey] ?? '—'}</span>
             </div>
           </div>
 
-          <div className="flex w-full gap-1.5 pt-1">
+          <div className="flex w-full gap-1.5 pt-0.5">
             <button
               type="button"
               onClick={() => setPeeking((p) => !p)}
               className={`inline-flex flex-1 cursor-pointer items-center justify-center gap-1 rounded-lg border px-2 py-1.5 text-[11px] font-medium transition-colors ${
                 peeking
                   ? 'border-[#FACC15] bg-[#FACC15]/15 text-[#FEF08A]'
-                  : 'border-white/12 bg-[#0B0D14] text-[#CBD5E1] hover:text-white'
+                  : 'border-white/12 bg-[#0B0D14] text-[#CBD5E1] hover:border-white/25 hover:text-white'
               }`}
             >
               <Eye className="h-3.5 w-3.5" />

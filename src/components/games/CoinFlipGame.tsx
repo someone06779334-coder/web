@@ -132,16 +132,20 @@ export function CoinFlipGame() {
   return (
     <div className="flex flex-col gap-3 p-3.5">
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-        <div className="flex items-center gap-3 font-mono tabular-nums">
+        <div className="flex items-center gap-2 font-mono tabular-nums">
           {mode === 'solo' ? (
             <>
-              <span className="font-semibold text-[#F5BE6B]">Credits {credits}</span>
-              <span className="silk-text-glow">Streak {streak}</span>
+              <span className="rounded-lg border border-[#E8A33D]/28 bg-[#16130E] px-2.5 py-1 font-semibold text-[#F5BE6B]">
+                Credits {credits}
+              </span>
+              <span className="silk-text-glow rounded-lg border border-[#FF3B5C]/25 bg-[#190F14] px-2.5 py-1">
+                Streak {streak}
+              </span>
               {credits < 25 && (
                 <button
                   type="button"
                   onClick={refill}
-                  className="inline-flex cursor-pointer items-center gap-1 text-[#FFE4A3] underline decoration-[#F5BE6B]/50 hover:text-white"
+                  className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-[#F5BE6B]/35 bg-[#F5BE6B]/10 px-2 py-1 text-[#FFE4A3] transition-colors hover:bg-[#F5BE6B]/20"
                 >
                   <RotateCcw className="h-3 w-3" />
                   Refill
@@ -150,13 +154,17 @@ export function CoinFlipGame() {
             </>
           ) : (
             <>
-              <span className="silk-text-glow font-semibold">P1 {scores.p1}</span>
-              <span className="font-semibold text-[#F5BE6B]">P2 {scores.p2}</span>
+              <span className="silk-text-glow rounded-lg border border-[#FF3B5C]/25 bg-[#190F14] px-2.5 py-1 font-semibold">
+                P1 {scores.p1}
+              </span>
+              <span className="rounded-lg border border-[#E8A33D]/28 bg-[#16130E] px-2.5 py-1 font-semibold text-[#F5BE6B]">
+                P2 {scores.p2}
+              </span>
             </>
           )}
         </div>
 
-        <div className="flex items-center gap-1 rounded-lg bg-[#0A0C12] p-0.5">
+        <div className="flex items-center gap-1 rounded-lg border border-white/10 bg-[#0A0C12] p-0.5">
           {(['solo', 'friend'] as const).map((m) => (
             <button
               key={m}
@@ -165,8 +173,8 @@ export function CoinFlipGame() {
                 setMode(m);
                 setStatus(m === 'solo' ? 'Pick a side and flip.' : 'P1 chooses side, P2 gets the other.');
               }}
-              className={`cursor-pointer rounded-md px-2.5 py-0.5 text-xs font-medium transition-colors ${
-                mode === m ? 'bg-[#1D212E] text-[#F5BE6B]' : 'text-[#8D97A8] hover:text-white'
+              className={`cursor-pointer rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
+                mode === m ? 'bg-[#1F2433] text-[#F5BE6B] shadow-sm' : 'text-[#8D97A8] hover:text-white'
               }`}
             >
               {m === 'solo' ? 'vs Bot' : 'vs Friend'}
@@ -175,11 +183,23 @@ export function CoinFlipGame() {
         </div>
       </div>
 
-      <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-white/12 bg-[#0A0C12] px-4 py-5">
+      <div className="game-stage relative flex flex-col items-center justify-center gap-3 overflow-hidden rounded-xl border border-white/12 px-4 py-5">
+        {/* Subtle overhead spotlight */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute top-0 left-1/2 h-44 w-72 -translate-x-1/2 rounded-full bg-[radial-gradient(ellipse_at_center,rgba(245,190,107,0.12)_0%,transparent_72%)]"
+        />
+
         <div
           className="relative flex flex-col items-center justify-center pt-10 pb-2"
           style={{ perspective: '700px' }}
         >
+          {/* Decorative etched arena ring under the coin */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute bottom-0 h-10 w-44 rounded-[100%] border border-[#F5BE6B]/18 bg-[radial-gradient(ellipse_at_center,rgba(245,190,107,0.08)_0%,transparent_72%)]"
+          />
+
           <div
             ref={coinRef}
             className="relative h-24 w-24 will-change-transform"
@@ -217,9 +237,9 @@ export function CoinFlipGame() {
           />
         </div>
 
-        <p className="text-xs text-[#D6DCE5]">{status}</p>
+        <p className="relative text-xs font-medium text-[#E2E8F0]">{status}</p>
 
-        <div className="flex items-center gap-2">
+        <div className="relative flex items-center gap-2">
           {(['heads', 'tails'] as Side[]).map((side) => {
             const active = mode === 'solo' ? pick === side : friendPickP1 === side;
             return (
@@ -228,12 +248,12 @@ export function CoinFlipGame() {
                 type="button"
                 disabled={flipping}
                 onClick={() => (mode === 'solo' ? setPick(side) : setFriendPickP1(side))}
-                className={`cursor-pointer rounded-lg border px-3.5 py-1.5 text-xs font-semibold capitalize transition-colors ${
+                className={`cursor-pointer rounded-lg border px-4 py-1.5 text-xs font-semibold capitalize transition-all ${
                   active
                     ? side === 'heads'
-                      ? 'border-[#F5BE6B] bg-[#F5BE6B]/20 text-[#FFE4A3]'
-                      : 'border-[#FF3B5C] bg-[#FF2D55]/20 text-[#FFE4EA]'
-                    : 'border-white/12 bg-[#141722] text-[#98A2B3] hover:text-white'
+                      ? 'border-[#F5BE6B] bg-[#F5BE6B]/18 text-[#FFE4A3] shadow-[0_0_16px_-6px_rgba(245,190,107,0.65)]'
+                      : 'border-[#FF3B5C] bg-[#FF2D55]/20 text-[#FFE4EA] shadow-[0_0_16px_-6px_rgba(255,45,85,0.65)]'
+                    : 'border-white/12 bg-[#141722] text-[#98A2B3] hover:border-white/25 hover:text-white'
                 }`}
               >
                 {mode === 'friend' ? `P1: ${side}` : side}
@@ -242,17 +262,17 @@ export function CoinFlipGame() {
           })}
         </div>
 
-        <div className="flex flex-wrap items-center justify-center gap-1.5">
+        <div className="relative flex flex-wrap items-center justify-center gap-1.5">
           {mode === 'solo' &&
             AMOUNTS.map((amt) => (
               <button
                 key={amt}
                 type="button"
                 onClick={() => setWager(amt)}
-                className={`cursor-pointer rounded-md px-2 py-1 font-mono text-xs tabular-nums transition-colors ${
+                className={`cursor-pointer rounded-md border px-2.5 py-1 font-mono text-xs tabular-nums transition-all ${
                   wager === amt
-                    ? 'border border-[#FF3B5C]/50 bg-[#FF2D55]/25 text-[#FFE4EA]'
-                    : 'border border-white/10 bg-[#141722] text-[#98A2B3] hover:text-white'
+                    ? 'border-[#FF3B5C]/65 bg-[#FF2D55]/22 text-[#FFE4EA] shadow-[0_0_12px_-5px_rgba(255,45,85,0.6)]'
+                    : 'border-white/10 bg-[#141722] text-[#98A2B3] hover:border-white/22 hover:text-white'
                 }`}
               >
                 {amt}
@@ -263,9 +283,9 @@ export function CoinFlipGame() {
             type="button"
             onClick={flipCoin}
             disabled={flipping || (mode === 'solo' && credits < 1)}
-            className={`rounded-lg px-5 py-1.5 text-xs font-semibold transition-colors ${
+            className={`rounded-lg px-5 py-1.5 text-xs font-semibold ${
               !flipping && (mode === 'friend' || credits >= 1)
-                ? 'cursor-pointer bg-[#E8A33D] text-[#090A0F] hover:bg-[#F5BE6B]'
+                ? 'arcade-btn-gold cursor-pointer'
                 : 'cursor-not-allowed bg-white/8 text-[#636C7E]'
             }`}
           >
@@ -274,16 +294,16 @@ export function CoinFlipGame() {
         </div>
 
         {history.length > 0 && (
-          <div className="flex items-center gap-1.5 pt-1">
+          <div className="relative flex flex-wrap items-center justify-center gap-1.5 pt-1">
             {history.map((s, idx) => (
               <span
                 key={idx}
                 title={s}
-                className={`flex h-5 w-5 items-center justify-center rounded-full font-mono text-[10px] font-bold ${
+                className={`game-pop-in flex h-6 w-6 items-center justify-center rounded-full border font-mono text-[10px] font-bold ${
                   s === 'heads'
-                    ? 'bg-[#F5BE6B]/25 text-[#FFE4A3]'
-                    : 'bg-[#FF2D55]/25 text-[#FF99AD]'
-                }`}
+                    ? 'border-[#F5BE6B]/55 bg-[#F5BE6B]/18 text-[#FFE4A3]'
+                    : 'border-[#FF3B5C]/55 bg-[#FF2D55]/20 text-[#FF99AD]'
+                } ${idx === 0 ? 'ring-1 ring-white/40' : 'opacity-80'}`}
               >
                 {s === 'heads' ? 'H' : 'T'}
               </span>

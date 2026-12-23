@@ -209,7 +209,7 @@ export function WebChatDrawer({
 
   const handleLookupSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    const q = targetInput.replace(/\s+/g, ' ').trim();
+    const q = targetInput.trim();
     if (!q) return;
     setLookupError('');
     setLookingUp(true);
@@ -229,7 +229,9 @@ export function WebChatDrawer({
         error?: string;
       };
       if (!res.ok || !data.key || !data.name) {
-        setLookupError(data.error || `No one named "${q}" found.`);
+        setLookupError(
+          data.error || `No account with the exact Google name "${q}" found.`
+        );
         return;
       }
       setTargetInput('');
@@ -354,11 +356,11 @@ export function WebChatDrawer({
               <button
                 type="button"
                 onClick={onChangeName}
-                title="Change your Web name"
+                title="Switch Google account"
                 className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-white/12 px-2 py-1 text-[11px] text-[#98A2B3] transition-colors hover:border-[#FF3B5C]/50 hover:text-white"
               >
                 <LogOut className="h-3 w-3" />
-                <span>Name</span>
+                <span>Switch</span>
               </button>
             )}
             <button
@@ -383,7 +385,7 @@ export function WebChatDrawer({
                 htmlFor="webchat-lookup-input"
                 className="mb-1.5 block text-xs font-medium text-[#CBD5E1]"
               >
-                Chat by name
+                Exact Google account name
               </label>
               <div className="flex items-center gap-2">
                 <div className="relative min-w-0 flex-1">
@@ -396,7 +398,7 @@ export function WebChatDrawer({
                       setTargetInput(e.target.value);
                       if (lookupError) setLookupError('');
                     }}
-                    placeholder="Enter someone's name…"
+                    placeholder="Enter exact Google account name…"
                     className="w-full rounded-xl border border-white/16 bg-[#090B12] py-2 pr-3 pl-9 text-base text-[#F8FAFC] placeholder:text-[#6B7280] focus:border-[#FF3B5C] focus:outline-none sm:text-xs"
                   />
                 </div>
@@ -422,7 +424,7 @@ export function WebChatDrawer({
 
             <div className="silk-scroll flex-1 overflow-y-auto px-3 py-3">
               <p className="mb-2 px-1 text-[11px] font-medium uppercase tracking-wider text-[#7E8799]">
-                People on Web ({directory.length})
+                Recent chats ({directory.length})
               </p>
 
               {loadingDir && directory.length === 0 ? (
@@ -431,7 +433,7 @@ export function WebChatDrawer({
                 </div>
               ) : directory.length === 0 ? (
                 <p className="px-2 py-6 text-center text-xs leading-relaxed text-[#7E8799]">
-                  No one else has claimed a name yet. Share this app so friends can join with their own unique name, then enter their name above to chat!
+                  Search someone&apos;s exact Google account name above (matching spelling and capitalization) to start chatting.
                 </p>
               ) : (
                 <ul className="space-y-1.5">

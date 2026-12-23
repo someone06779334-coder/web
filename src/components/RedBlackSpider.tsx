@@ -1,5 +1,11 @@
 import { useEffect, useRef } from 'react';
 
+export interface SpiderRepairTarget {
+  x: number;
+  y: number;
+  seq: number;
+}
+
 interface RedBlackSpiderProps {
   /** True while Web is loading or streaming an answer */
   isActive: boolean;
@@ -7,17 +13,36 @@ interface RedBlackSpiderProps {
   pulseSignal: number;
   /** Manually hide the spider ("hat ne") or show it again ("avi ja") with a red smoke PUFF */
   hidden?: boolean;
+  /** Target viewport coordinates to sprint to and repair (cracked clock) */
+  repairTarget?: SpiderRepairTarget | null;
+  /** Called once the spider finishes stitching the clock crack */
+  onRepairComplete?: () => void;
+  /** True when user hovers too long on the clock (spider gets angry before jumpscare) */
+  angryMode?: boolean;
 }
 
-export function RedBlackSpider({ isActive, pulseSignal, hidden = false }: RedBlackSpiderProps) {
+export function RedBlackSpider({
+  isActive,
+  pulseSignal,
+  hidden = false,
+  repairTarget = null,
+  onRepairComplete,
+  angryMode = false,
+}: RedBlackSpiderProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const activeRef = useRef(isActive);
   const hiddenPropRef = useRef(hidden);
+  const repairTargetRef = useRef<SpiderRepairTarget | null>(repairTarget);
+  const onRepairCompleteRef = useRef(onRepairComplete);
+  const angryRef = useRef(angryMode);
   const activeTimerRef = useRef(0);
   const lastPulseRef = useRef(pulseSignal);
 
   activeRef.current = isActive;
   hiddenPropRef.current = hidden;
+  repairTargetRef.current = repairTarget;
+  onRepairCompleteRef.current = onRepairComplete;
+  angryRef.current = angryMode;
 
   useEffect(() => {
     if (pulseSignal !== lastPulseRef.current) {
@@ -90,6 +115,25 @@ export function RedBlackSpider({ isActive, pulseSignal, hidden = false }: RedBla
       tilt: number;
       label: string;
     }> = [];
+    let repairSparks: Array<{
+      x: number;
+      y: number;
+      vx: number;
+      vy: number;
+      life: number;
+      maxLife: number;
+      size: number;
+      color: string;
+    }> = [];
+
+    let lastRepairSeq = 0;
+    let repairState: 'idle' | 'running' | 'fixing' | 'returning' = 'idle';
+    let repairX = spotX;
+    let repairY = spotY;
+    let repairHeading = spotHeading;
+    let fixTimer = 0;
+    let sparkAccum = 0;
+    let repairCallbackFired = false;
 
     function triggerSmokePuff(px: number, py: number, label = 'PUFF!') {
       ripples.push({ x: px, y: py, r: 8, alpha: 0.92, color: '255, 45, 85' });
@@ -419,8 +463,42 @@ export function RedBlackSpider({ isActive, pulseSignal, hidden = false }: RedBla
         }
       }
 
-      // Clean dt-based 5-6 second vanish and random respawn cycle (only when not manually hidden)
-      if (hiddenNow) {
+      // Check for a new clock-repair target
+      const rTarget = repairTargetRef.current;
+      const isAngry = angryRef.current;
+      if (rTarget && rTarget.seq !== lastRepairSeq) {
+        lastRepairSeq = rTarget.seq;
+        repairCallbackFired = false;
+        fixTimer = 0;
+        sparkAccum = 0;
+        repairState = 'running';
+        if (spawnAlpha < 0.35 || hiddenNow) {
+          // Enter quickly from nearest side above the clock so the sprint is dramatic
+          repairX = rTarget.x + (rTarget.x > width * 0.5 ? -220 : 220);
+          repairY = Math.max(82, rTarget.y - 120);
+          spawnAlpha = 1;
+          spawnState = 'visible';
+          ripples.push({ x: repairX, y: repairY, r: 6, alpha: 0.9, color: '255, 45, 85' });
+        } else {
+          repairX = lastSpiderX;
+          repairY = lastSpiderY;
+        }
+        teleportTimer = 0;
+        hiddenTimer = 0;
+      }
+
+      if (!rTarget && repairState !== 'idle' && repairState !== 'returning') {
+        repairState = 'returning';
+        fixTimer = 0;
+      }
+
+      // Clean dt-based 5-6 second vanish and random respawn cycle (paused while repairing or angry)
+      if (repairState !== 'idle' || isAngry) {
+        spawnState = 'visible';
+        spawnAlpha += (1 - spawnAlpha) * Math.min(1, dt * 12);
+        hiddenTimer = 0;
+        teleportTimer = 0;
+      } else if (hiddenNow) {
         spawnState = 'hidden';
         spawnAlpha = 0;
         hiddenTimer = 0;
@@ -463,9 +541,9 @@ export function RedBlackSpider({ isActive, pulseSignal, hidden = false }: RedBla
         }
       }
 
-      const targetBlend = isPatrolling ? 1 : 0;
+      const targetBlend = isPatrolling && repairState === 'idle' ? 1 : 0;
       patrolBlend += (targetBlend - patrolBlend) * Math.min(1, dt * (isPatrolling ? 5 : 2.2));
-      if (isPatrolling) {
+      if (isPatrolling && repairState === 'idle') {
         patrolAngle += dt * 1.45;
       }
 
@@ -488,44 +566,170 @@ export function RedBlackSpider({ isActive, pulseSignal, hidden = false }: RedBla
         ctx.stroke();
       }
 
-      // Compute position: perched at current random spot or crawling across web when answering
-      const perchX = spotX + Math.sin(elapsed * 0.95) * 5;
-      const perchY = spotY + Math.sin(elapsed * 1.35) * 6;
+      // Compute position: repair sprint/fixing/angry, idle perch, or patrol across web
+      let x = 0;
+      let y = 0;
+      let heading = spotHeading;
+      let gaitSpeed = 2.4 + patrolBlend * 12;
+      let glowBoost = patrolBlend;
 
-      const centerX = width * 0.5;
-      const centerY = height * 0.48;
-      const rx = Math.max(90, Math.min(width * 0.36, 360));
-      const ry = Math.max(80, Math.min(height * 0.28, 220));
-      const patrolX = centerX + Math.cos(patrolAngle - 0.5) * rx;
-      const patrolY = centerY + Math.sin(patrolAngle * 1.5 - 0.4) * ry;
+      if (repairState !== 'idle') {
+        if (repairState === 'running' && rTarget) {
+          const dx = rTarget.x - repairX;
+          const dy = rTarget.y - repairY;
+          const dist = Math.hypot(dx, dy);
+          const speed = Math.max(540, dist * 4.4);
+          if (dist <= 12) {
+            repairX = rTarget.x;
+            repairY = rTarget.y;
+            repairState = 'fixing';
+            fixTimer = 0;
+            ripples.push({ x: repairX, y: repairY, r: 12, alpha: 0.85, color: '245, 190, 107' });
+          } else {
+            repairX += (dx / dist) * Math.min(dist, speed * dt);
+            repairY += (dy / dist) * Math.min(dist, speed * dt);
+            repairHeading = Math.atan2(dy, dx);
+          }
+          x = repairX;
+          y = repairY;
+          heading = repairHeading;
+          gaitSpeed = 26;
+          glowBoost = 1;
+        } else if (repairState === 'fixing' && rTarget) {
+          fixTimer += dt;
+          if (isAngry) {
+            // Stop stitching and glare aggressively straight up from the clock face
+            x = rTarget.x + (Math.random() - 0.5) * 4.5;
+            y = rTarget.y + (Math.random() - 0.5) * 4.5;
+            repairX = rTarget.x;
+            repairY = rTarget.y;
+            heading = Math.PI * 0.5 + (Math.random() - 0.5) * 0.14;
+            gaitSpeed = 30;
+            glowBoost = 1.65;
+          } else {
+            const orbit = fixTimer * 10.5;
+            const orbitR = 16 + Math.sin(fixTimer * 18) * 6;
+            x = rTarget.x + Math.cos(orbit) * orbitR;
+            y = rTarget.y + Math.sin(orbit) * orbitR;
+            repairX = x;
+            repairY = y;
+            heading = orbit + Math.PI * 0.5;
+            gaitSpeed = 24;
+            glowBoost = 1.15;
 
-      const x = perchX + (patrolX - perchX) * patrolBlend;
-      const y = perchY + (patrolY - perchY) * patrolBlend;
+            // Emit silk & amber repair sparks while stitching the cracks
+            sparkAccum += dt;
+            if (sparkAccum >= 0.045) {
+              sparkAccum = 0;
+              for (let k = 0; k < 2; k++) {
+                const a = Math.random() * Math.PI * 2;
+                const sp = 28 + Math.random() * 68;
+                repairSparks.push({
+                  x,
+                  y,
+                  vx: Math.cos(a) * sp,
+                  vy: Math.sin(a) * sp,
+                  life: 0,
+                  maxLife: 0.34 + Math.random() * 0.24,
+                  size: 1.8 + Math.random() * 2.2,
+                  color: k === 0 ? '248, 250, 252' : '255, 76, 108',
+                });
+              }
+            }
+
+            if (fixTimer >= 1.15 && !repairCallbackFired) {
+              repairCallbackFired = true;
+              onRepairCompleteRef.current?.();
+              ripples.push({ x: rTarget.x, y: rTarget.y, r: 10, alpha: 0.9, color: '248, 250, 252' });
+              if (!angryRef.current) {
+                repairState = 'returning';
+              }
+            }
+          }
+        } else {
+          // Return smoothly to current safe perch (or vanish if hidden via "hat ne")
+          const dx = spotX - repairX;
+          const dy = spotY - repairY;
+          const dist = Math.hypot(dx, dy);
+          const speed = Math.max(300, dist * 3.1);
+          if (dist <= 10) {
+            repairX = spotX;
+            repairY = spotY;
+            repairState = 'idle';
+            if (hiddenNow) {
+              spawnState = 'hidden';
+              spawnAlpha = 0;
+            }
+          } else {
+            repairX += (dx / dist) * Math.min(dist, speed * dt);
+            repairY += (dy / dist) * Math.min(dist, speed * dt);
+            repairHeading = Math.atan2(dy, dx);
+          }
+          x = repairX;
+          y = repairY;
+          heading = repairHeading;
+          gaitSpeed = 19;
+          glowBoost = 0.7;
+        }
+      } else {
+        const perchX = spotX + Math.sin(elapsed * 0.95) * 5;
+        const perchY = spotY + Math.sin(elapsed * 1.35) * 6;
+
+        const centerX = width * 0.5;
+        const centerY = height * 0.48;
+        const rx = Math.max(90, Math.min(width * 0.36, 360));
+        const ry = Math.max(80, Math.min(height * 0.28, 220));
+        const patrolX = centerX + Math.cos(patrolAngle - 0.5) * rx;
+        const patrolY = centerY + Math.sin(patrolAngle * 1.5 - 0.4) * ry;
+
+        x = perchX + (patrolX - perchX) * patrolBlend;
+        y = perchY + (patrolY - perchY) * patrolBlend;
+
+        const nextAngle = patrolAngle + 0.06;
+        const nx = centerX + Math.cos(nextAngle - 0.5) * rx;
+        const ny = centerY + Math.sin(nextAngle * 1.5 - 0.4) * ry;
+        const crawlHeading = Math.atan2(ny - patrolY, nx - patrolX);
+        const calmHeading = spotHeading + Math.sin(elapsed * 0.95) * 0.06;
+
+        let diff = crawlHeading - calmHeading;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        heading = calmHeading + diff * patrolBlend;
+      }
+
       lastSpiderX = x;
       lastSpiderY = y;
 
-      const nextAngle = patrolAngle + 0.06;
-      const nx = centerX + Math.cos(nextAngle - 0.5) * rx;
-      const ny = centerY + Math.sin(nextAngle * 1.5 - 0.4) * ry;
-      const crawlHeading = Math.atan2(ny - patrolY, nx - patrolX);
-      const calmHeading = spotHeading + Math.sin(elapsed * 0.95) * 0.06;
-
-      let diff = crawlHeading - calmHeading;
-      while (diff > Math.PI) diff -= Math.PI * 2;
-      while (diff < -Math.PI) diff += Math.PI * 2;
-      const heading = calmHeading + diff * patrolBlend;
+      // Draw silk repair sparks
+      for (let i = repairSparks.length - 1; i >= 0; i--) {
+        const sp = repairSparks[i];
+        sp.life += dt;
+        if (sp.life >= sp.maxLife) {
+          repairSparks.splice(i, 1);
+          continue;
+        }
+        sp.x += sp.vx * dt;
+        sp.y += sp.vy * dt;
+        sp.vx *= Math.pow(0.08, dt);
+        sp.vy *= Math.pow(0.08, dt);
+        const alpha = 1 - sp.life / sp.maxLife;
+        ctx.fillStyle = `rgba(${sp.color}, ${alpha})`;
+        ctx.beginPath();
+        ctx.arc(sp.x, sp.y, sp.size * (0.4 + alpha * 0.6), 0, Math.PI * 2);
+        ctx.fill();
+      }
 
       if (spawnAlpha > 0.01) {
         // Silk dragline from the top edge directly to the spider
-        const anchorX = x + (spotX - x) * (1 - patrolBlend);
+        const anchorX = repairState !== 'idle' ? x : x + (spotX - x) * (1 - patrolBlend);
         const lineGrad = ctx.createLinearGradient(anchorX, 56, x, y);
         lineGrad.addColorStop(0, 'rgba(214, 222, 234, 0.08)');
-        lineGrad.addColorStop(0.68, `rgba(214, 222, 234, ${(0.34 + patrolBlend * 0.22) * spawnAlpha})`);
-        lineGrad.addColorStop(1, `rgba(255, 45, 85, ${(0.5 + patrolBlend * 0.36) * spawnAlpha})`);
+        lineGrad.addColorStop(0.68, `rgba(214, 222, 234, ${(0.34 + glowBoost * 0.22) * spawnAlpha})`);
+        lineGrad.addColorStop(1, `rgba(255, 45, 85, ${(0.5 + glowBoost * 0.36) * spawnAlpha})`);
         ctx.beginPath();
         ctx.moveTo(anchorX, 56);
         ctx.quadraticCurveTo(
-          (anchorX + x) * 0.5 + Math.sin(elapsed * 2.1) * 10 * patrolBlend,
+          (anchorX + x) * 0.5 + Math.sin(elapsed * 2.1) * 10 * Math.min(1, glowBoost),
           (56 + y) * 0.5,
           x,
           y
@@ -536,11 +740,12 @@ export function RedBlackSpider({ isActive, pulseSignal, hidden = false }: RedBla
 
         const baseScale = width >= 768 ? 1.18 : 0.9;
         const popScale = 0.58 + spawnAlpha * 0.42;
-        const scale = baseScale * popScale * (0.95 + patrolBlend * 0.22);
-        const gaitPhase = elapsed * (2.4 + patrolBlend * 12);
+        const angryScale = isAngry && repairState === 'fixing' ? 1.28 : 1;
+        const scale = baseScale * popScale * (0.95 + Math.min(0.32, glowBoost * 0.22)) * angryScale;
+        const gaitPhase = elapsed * gaitSpeed;
 
         ctx.globalAlpha = (width < 640 ? 0.88 : 0.98) * spawnAlpha;
-        drawSpiderBody(x, y, heading, scale, gaitPhase, patrolBlend);
+        drawSpiderBody(x, y, heading, scale, gaitPhase, Math.min(1.4, glowBoost));
         ctx.globalAlpha = 1;
       }
 

@@ -329,15 +329,19 @@ export function DrawGuessGame() {
             Draw any real object — scribbles automatically lose!
           </span>
         </div>
-        <div className="flex items-center gap-3 font-mono tabular-nums">
-          <span className="text-[#F5BE6B]">Guessed: {stats.guessed}</span>
-          <span className="text-[#FF6B85]">Scribbles: {stats.scribbles}</span>
+        <div className="flex items-center gap-2 font-mono tabular-nums">
+          <span className="rounded-lg border border-[#E8A33D]/28 bg-[#16130E] px-2.5 py-0.5 text-[#F5BE6B]">
+            Guessed: {stats.guessed}
+          </span>
+          <span className="rounded-lg border border-[#FF3B5C]/28 bg-[#1A0E14] px-2.5 py-0.5 text-[#FF7A93]">
+            Scribbles: {stats.scribbles}
+          </span>
         </div>
       </div>
 
       {/* PANEL 1: Free-draw canvas with 30s countdown + hanging red spider */}
       {phase === 'draw' && (
-        <div className="relative mx-auto max-w-xl">
+        <div className="game-stage relative mx-auto max-w-xl rounded-xl border border-white/12 p-3.5">
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2 pr-14">
             <div className="flex items-center gap-2">
               <span
@@ -371,9 +375,21 @@ export function DrawGuessGame() {
             </span>
           </div>
 
+          {/* Slim countdown track */}
+          <div className="mb-2.5 h-1 w-full overflow-hidden rounded-full bg-white/8" aria-hidden="true">
+            <div
+              className={`h-full rounded-full transition-all duration-300 ${
+                timerStarted && timeLeft <= 10
+                  ? 'bg-gradient-to-r from-[#FF2D55] to-[#FF6B86]'
+                  : 'bg-gradient-to-r from-[#E8A33D] to-[#FFE4A3]'
+              }`}
+              style={{ width: `${Math.min(100, Math.round((timeLeft / ROUND_SECONDS) * 100))}%` }}
+            />
+          </div>
+
           <div className="relative">
             <HangingSpider />
-            <div className="overflow-hidden rounded-2xl border-2 border-[#FF3B5C]/85 bg-white shadow-[0_0_26px_-10px_rgba(255,45,85,0.5)]">
+            <div className="overflow-hidden rounded-2xl border-2 border-[#FF3B5C]/85 bg-white p-0.5 shadow-[0_14px_38px_-14px_rgba(0,0,0,0.85),0_0_28px_-10px_rgba(255,45,85,0.52)]">
               <canvas
                 ref={canvasRef}
                 width={CANVAS_W}
@@ -383,7 +399,7 @@ export function DrawGuessGame() {
                 onPointerUp={handlePointerUp}
                 onPointerCancel={handlePointerUp}
                 onPointerLeave={handlePointerUp}
-                className="block h-[240px] w-full cursor-crosshair touch-none bg-white sm:h-[260px]"
+                className="block h-[240px] w-full cursor-crosshair touch-none rounded-[13px] bg-white sm:h-[260px]"
               />
             </div>
           </div>
@@ -398,7 +414,7 @@ export function DrawGuessGame() {
           {/* Drawing toolbar */}
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2">
-              <div className="flex items-center gap-1.5 rounded-lg border border-white/10 bg-[#12151F] px-2 py-1">
+              <div className="flex items-center gap-1.5 rounded-lg border border-white/12 bg-[#0D1019] px-2.5 py-1.5 shadow-inner">
                 {INK_COLORS.map((c) => {
                   const selected = !isErasing && inkColor === c.hex;
                   return (
@@ -411,8 +427,10 @@ export function DrawGuessGame() {
                       }}
                       title={c.label}
                       aria-label={`${c.label} ink`}
-                      className={`h-5 w-5 cursor-pointer rounded-full border transition-transform ${
-                        selected ? 'scale-110 border-[#FACC15] ring-1 ring-[#FACC15]' : 'border-white/30'
+                      className={`h-5 w-5 cursor-pointer rounded-full border transition-all ${
+                        selected
+                          ? 'scale-115 border-white ring-2 ring-[#FACC15]'
+                          : 'border-white/30 hover:scale-105'
                       }`}
                       style={{ backgroundColor: c.hex }}
                     />
@@ -420,7 +438,7 @@ export function DrawGuessGame() {
                 })}
               </div>
 
-              <div className="flex items-center gap-1 rounded-lg border border-white/10 bg-[#12151F] p-1">
+              <div className="flex items-center gap-1 rounded-lg border border-white/12 bg-[#0D1019] p-1">
                 {BRUSH_SIZES.map((b) => {
                   const selected = brushSize === b.size;
                   return (
@@ -428,11 +446,16 @@ export function DrawGuessGame() {
                       key={b.id}
                       type="button"
                       onClick={() => setBrushSize(b.size)}
-                      className={`cursor-pointer rounded px-2 py-0.5 text-[11px] font-medium transition-colors ${
-                        selected ? 'bg-[#1F2433] text-[#F5BE6B]' : 'text-[#8D97A8] hover:text-white'
+                      className={`inline-flex cursor-pointer items-center gap-1.5 rounded px-2 py-0.5 text-[11px] font-medium transition-colors ${
+                        selected ? 'bg-[#202536] text-[#F5BE6B]' : 'text-[#8D97A8] hover:text-white'
                       }`}
                     >
-                      {b.label}
+                      <span
+                        className="rounded-full bg-current"
+                        style={{ width: b.size + 1, height: b.size + 1 }}
+                        aria-hidden="true"
+                      />
+                      <span>{b.label}</span>
                     </button>
                   );
                 })}
@@ -443,8 +466,8 @@ export function DrawGuessGame() {
                 onClick={() => setIsErasing((e) => !e)}
                 className={`inline-flex cursor-pointer items-center gap-1 rounded-lg border px-2.5 py-1 text-xs transition-colors ${
                   isErasing
-                    ? 'border-[#F5BE6B] bg-[#F5BE6B]/15 text-[#F5BE6B]'
-                    : 'border-white/12 bg-[#12151F] text-[#CBD5E1] hover:text-white'
+                    ? 'border-[#F5BE6B] bg-[#F5BE6B]/18 text-[#FFE4A3]'
+                    : 'border-white/12 bg-[#0D1019] text-[#CBD5E1] hover:text-white'
                 }`}
               >
                 <Eraser className="h-3.5 w-3.5" />
@@ -454,7 +477,7 @@ export function DrawGuessGame() {
               <button
                 type="button"
                 onClick={resetCanvasWhite}
-                className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-white/12 bg-[#12151F] px-2.5 py-1 text-xs text-[#CBD5E1] transition-colors hover:border-[#FF3B5C]/60 hover:text-[#FCA5A5]"
+                className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-white/12 bg-[#0D1019] px-2.5 py-1 text-xs text-[#CBD5E1] transition-colors hover:border-[#FF3B5C]/60 hover:text-[#FCA5A5]"
               >
                 <Trash2 className="h-3.5 w-3.5" />
                 <span>Clear</span>
@@ -465,7 +488,7 @@ export function DrawGuessGame() {
               type="button"
               onClick={() => void submitDrawing()}
               disabled={strokeCount < 1}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#FF3B5C]/70 bg-[#FF2D55] px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#FF3B5C] disabled:cursor-not-allowed disabled:opacity-45"
+              className="arcade-btn-crimson inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-4 py-1.5 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-45"
             >
               <Send className="h-3.5 w-3.5" />
               <span>Let Web Guess</span>
@@ -477,9 +500,9 @@ export function DrawGuessGame() {
       {/* PANEL 2: WEB is guessing */}
       {phase === 'guessing' && (
         <div className="mx-auto max-w-xl">
-          <div className="flex min-h-[260px] flex-col items-center justify-center rounded-2xl border-2 border-[#FF3B5C]/80 bg-[#0B0D14]/95 px-6 py-10 shadow-[0_0_28px_-10px_rgba(255,45,85,0.45)]">
+          <div className="game-stage flex min-h-[270px] flex-col items-center justify-center rounded-2xl border-2 border-[#FF3B5C]/75 px-6 py-10 shadow-[0_0_34px_-10px_rgba(255,45,85,0.5)]">
             <WebWeavingLoader label="WEB is guessing" size={78} />
-            <p className="mt-3 text-xs text-[#98A2B3]">
+            <p className="mt-3 text-xs text-[#CBD5E1]">
               Checking if it&apos;s a real object and making a guess
             </p>
           </div>
@@ -490,17 +513,17 @@ export function DrawGuessGame() {
       {phase === 'result' && guessData && (
         <div className="mx-auto max-w-xl">
           <div
-            className={`rounded-2xl border-2 p-6 text-center shadow-lg ${
+            className={`game-pop-in rounded-2xl border-2 p-6 text-center shadow-xl ${
               outcome === 'guessed'
-                ? 'border-[#FACC15] bg-[#15130B] shadow-[0_0_30px_-10px_rgba(250,204,21,0.45)]'
-                : 'border-[#FF3B5C] bg-[#160B10] shadow-[0_0_30px_-10px_rgba(255,45,85,0.6)]'
+                ? 'border-[#FACC15] bg-[radial-gradient(circle_at_50%_0%,rgba(250,204,21,0.16)_0%,#15130B_68%)] shadow-[0_0_34px_-10px_rgba(250,204,21,0.5)]'
+                : 'border-[#FF3B5C] bg-[radial-gradient(circle_at_50%_0%,rgba(255,45,85,0.18)_0%,#160B10_68%)] shadow-[0_0_34px_-10px_rgba(255,45,85,0.62)]'
             }`}
           >
             <div className="mb-2 flex justify-center">
               {outcome === 'guessed' ? (
-                <Sparkles className="h-8 w-8 text-[#FACC15]" />
+                <Sparkles className="h-9 w-9 text-[#FACC15] drop-shadow-[0_0_12px_rgba(250,204,21,0.65)]" />
               ) : (
-                <Skull className="h-8 w-8 text-[#FF3B5C]" />
+                <Skull className="h-9 w-9 text-[#FF3B5C] drop-shadow-[0_0_12px_rgba(255,45,85,0.7)]" />
               )}
             </div>
 
@@ -521,7 +544,7 @@ export function DrawGuessGame() {
                 <p className="font-mono text-xs font-bold uppercase tracking-[0.22em] text-[#FEF08A]">
                   WEB GUESSED
                 </p>
-                <h3 className="mt-1 font-display text-4xl font-bold tracking-tight text-[#FACC15] drop-shadow-[0_0_16px_rgba(250,204,21,0.45)]">
+                <h3 className="mt-1 font-display text-4xl font-bold tracking-tight text-[#FACC15] drop-shadow-[0_0_16px_rgba(250,204,21,0.5)]">
                   &ldquo;{guessData.guess}&rdquo;
                 </h3>
                 {guessData.alternatives.length > 0 && (
@@ -532,11 +555,11 @@ export function DrawGuessGame() {
               </>
             )}
 
-            <div className="mx-auto mt-4 w-fit overflow-hidden rounded-xl border border-white/20 bg-white p-1 shadow-inner">
+            <div className="mx-auto mt-4 w-fit overflow-hidden rounded-xl border-2 border-white/25 bg-white p-1.5 shadow-[0_10px_28px_-10px_rgba(0,0,0,0.8)]">
               <img
                 src={guessData.snapshot}
                 alt="Your drawing"
-                className="block h-[110px] w-auto object-contain"
+                className="block h-[112px] w-auto rounded-lg object-contain"
               />
             </div>
 
@@ -544,7 +567,7 @@ export function DrawGuessGame() {
               <button
                 type="button"
                 onClick={startNewRound}
-                className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-[#FACC15]/70 bg-[#1F2433] px-5 py-2 text-sm font-semibold text-[#FEF08A] transition-colors hover:bg-[#2A3145]"
+                className="arcade-btn-gold inline-flex cursor-pointer items-center gap-2 rounded-xl px-5 py-2 text-sm font-semibold"
               >
                 <RotateCcw className="h-4 w-4" />
                 <span>Play again</span>

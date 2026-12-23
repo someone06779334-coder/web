@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { RotateCcw } from 'lucide-react';
+import { Heart, RotateCcw } from 'lucide-react';
 
 const BEST_KEY = 'web_games_silk_catch_best';
 
@@ -226,12 +226,22 @@ export function SilkCatchGame() {
       lastTs = now;
       const s = stateRef.current;
 
-      // Background subtle web grid
+      // Rich atmospheric twilight web backdrop
       ctx.clearRect(0, 0, width, height);
-      ctx.fillStyle = '#0A0C12';
+      const bg = ctx.createLinearGradient(0, 0, 0, height);
+      bg.addColorStop(0, '#0D101B');
+      bg.addColorStop(0.7, '#090B13');
+      bg.addColorStop(1, '#120C14');
+      ctx.fillStyle = bg;
       ctx.fillRect(0, 0, width, height);
 
-      ctx.strokeStyle = 'rgba(214, 222, 234, 0.06)';
+      const topGlow = ctx.createRadialGradient(width * 0.5, -10, 10, width * 0.5, -10, width * 0.65);
+      topGlow.addColorStop(0, 'rgba(232, 163, 61, 0.12)');
+      topGlow.addColorStop(1, 'rgba(232, 163, 61, 0)');
+      ctx.fillStyle = topGlow;
+      ctx.fillRect(0, 0, width, height);
+
+      ctx.strokeStyle = 'rgba(214, 222, 234, 0.07)';
       ctx.lineWidth = 1;
       const cxBg = width * 0.5;
       for (let i = 0; i < 6; i++) {
@@ -250,7 +260,7 @@ export function SilkCatchGame() {
 
       if (s.hitFlash > 0) {
         s.hitFlash = Math.max(0, s.hitFlash - dt * 2.5);
-        ctx.fillStyle = `rgba(255, 45, 85, ${s.hitFlash * 0.25})`;
+        ctx.fillStyle = `rgba(255, 45, 85, ${s.hitFlash * 0.3})`;
         ctx.fillRect(0, 0, width, height);
       }
 
@@ -324,33 +334,57 @@ export function SilkCatchGame() {
         s.items = remaining;
       }
 
-      // Draw falling items
+      // Draw falling items with trails & richer glow
       for (const item of s.items) {
         const ix = item.x * width + Math.sin(now * 0.004 + item.phase) * 6;
         if (item.kind === 'dew') {
-          const glow = ctx.createRadialGradient(ix, item.y, 1, ix, item.y, item.r * 2.1);
-          glow.addColorStop(0, 'rgba(255, 224, 153, 0.95)');
+          // Soft falling shimmer trail
+          const trail = ctx.createLinearGradient(ix, item.y - 26, ix, item.y);
+          trail.addColorStop(0, 'rgba(245, 190, 107, 0)');
+          trail.addColorStop(1, 'rgba(245, 190, 107, 0.35)');
+          ctx.strokeStyle = trail;
+          ctx.lineWidth = 2.5;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(ix, item.y - 24);
+          ctx.lineTo(ix, item.y);
+          ctx.stroke();
+
+          const glow = ctx.createRadialGradient(ix, item.y, 1, ix, item.y, item.r * 2.4);
+          glow.addColorStop(0, 'rgba(255, 240, 195, 0.95)');
           glow.addColorStop(0.5, 'rgba(232, 163, 61, 0.45)');
           glow.addColorStop(1, 'rgba(232, 163, 61, 0)');
           ctx.fillStyle = glow;
           ctx.beginPath();
-          ctx.arc(ix, item.y, item.r * 2.1, 0, Math.PI * 2);
+          ctx.arc(ix, item.y, item.r * 2.4, 0, Math.PI * 2);
           ctx.fill();
 
-          ctx.fillStyle = '#FFE4A3';
+          ctx.fillStyle = '#F5BE6B';
           ctx.beginPath();
-          ctx.arc(ix, item.y, item.r * 0.72, 0, Math.PI * 2);
+          ctx.arc(ix, item.y, item.r * 0.78, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#FFF9E6';
+          ctx.beginPath();
+          ctx.arc(ix - item.r * 0.22, item.y - item.r * 0.22, item.r * 0.3, 0, Math.PI * 2);
           ctx.fill();
         } else {
+          const thornGlow = ctx.createRadialGradient(ix, item.y, 1, ix, item.y, item.r * 2);
+          thornGlow.addColorStop(0, 'rgba(255, 45, 85, 0.55)');
+          thornGlow.addColorStop(1, 'rgba(255, 45, 85, 0)');
+          ctx.fillStyle = thornGlow;
+          ctx.beginPath();
+          ctx.arc(ix, item.y, item.r * 2, 0, Math.PI * 2);
+          ctx.fill();
+
           ctx.save();
           ctx.translate(ix, item.y);
-          ctx.rotate(now * 0.004 + item.phase);
+          ctx.rotate(now * 0.005 + item.phase);
           ctx.fillStyle = '#FF2D55';
           ctx.strokeStyle = '#FFD1DA';
-          ctx.lineWidth = 1;
+          ctx.lineWidth = 1.1;
           ctx.beginPath();
           for (let i = 0; i < 8; i++) {
-            const rad = i % 2 === 0 ? item.r + 3 : item.r * 0.45;
+            const rad = i % 2 === 0 ? item.r + 3.5 : item.r * 0.42;
             const a = (Math.PI * i) / 4;
             if (i === 0) ctx.moveTo(Math.cos(a) * rad, Math.sin(a) * rad);
             else ctx.lineTo(Math.cos(a) * rad, Math.sin(a) * rad);
@@ -360,6 +394,17 @@ export function SilkCatchGame() {
           ctx.stroke();
           ctx.restore();
         }
+      }
+
+      // Live combo badge drawn directly on canvas
+      if (s.phase === 'playing' && s.combo >= 3) {
+        ctx.save();
+        ctx.font = '700 12px "IBM Plex Mono", monospace';
+        ctx.fillStyle = 'rgba(255, 228, 163, 0.92)';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'top';
+        ctx.fillText(`COMBO ×${s.combo}`, 12, 10);
+        ctx.restore();
       }
 
       // Draw pop particles
@@ -400,27 +445,31 @@ export function SilkCatchGame() {
   };
 
   return (
-    <div className="flex flex-col gap-2.5 p-3.5">
+    <div className="flex flex-col gap-3 p-3.5">
       <div className="flex items-center justify-between gap-2 text-xs text-[#98A2B3]">
-        <div className="flex items-center gap-3 font-mono tabular-nums">
-          <span className="silk-text-glow font-semibold">Score {score}</span>
-          <span className="text-[#F5BE6B]">Best {best}</span>
+        <div className="flex items-center gap-2 font-mono tabular-nums">
+          <span className="silk-text-glow rounded-lg border border-[#FF3B5C]/25 bg-[#190F14] px-2.5 py-0.5 font-semibold">
+            Score {score}
+          </span>
+          <span className="rounded-lg border border-[#E8A33D]/28 bg-[#16130E] px-2.5 py-0.5 text-[#F5BE6B]">
+            Best {best}
+          </span>
         </div>
-        <div className="flex items-center gap-1.5" aria-label={`Lives: ${lives}`}>
+        <div className="flex items-center gap-1" aria-label={`Lives: ${lives}`}>
           {[0, 1, 2].map((i) => (
-            <span
+            <Heart
               key={i}
-              className={`h-2.5 w-2.5 rounded-full transition-opacity ${
+              className={`h-4 w-4 transition-all duration-200 ${
                 i < lives
-                  ? 'bg-[#FF2D55] shadow-[0_0_8px_rgba(255,45,85,0.8)]'
-                  : 'bg-white/12 opacity-40'
+                  ? 'fill-[#FF2D55] text-[#FF5C77] drop-shadow-[0_0_8px_rgba(255,45,85,0.75)]'
+                  : 'fill-transparent text-white/20'
               }`}
             />
           ))}
         </div>
       </div>
 
-      <div className="relative h-[220px] w-full overflow-hidden rounded-xl border border-white/12 bg-[#0A0C12] sm:h-[250px]">
+      <div className="relative h-[228px] w-full overflow-hidden rounded-xl border border-white/14 bg-[#090B13] shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_16px_38px_-18px_rgba(0,0,0,0.9)] sm:h-[258px]">
         <canvas
           ref={canvasRef}
           onMouseMove={(e) => updatePointerX(e.clientX)}
@@ -431,17 +480,17 @@ export function SilkCatchGame() {
         />
 
         {phase !== 'playing' && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center gap-2.5 bg-[#090A0F]/68 backdrop-blur-[2px]">
-            <p className="silk-text-glow font-display text-lg font-semibold">
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-2.5 bg-[#090A0F]/72 backdrop-blur-[3px]">
+            <p className="silk-text-glow font-display text-xl font-bold tracking-tight">
               {phase === 'over' ? `Game Over · ${score}` : 'Silk Catch'}
             </p>
-            <p className="max-w-[260px] text-center text-xs text-[#B6C0D0]">
+            <p className="max-w-[270px] text-center text-xs leading-relaxed text-[#CBD5E1]">
               Catch golden dewdrops and dodge red thorns. Move with mouse, touch, or Arrow / A-D keys.
             </p>
             <button
               type="button"
               onClick={startGame}
-              className="mt-1 inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-[#E8A33D] px-4 py-1.5 text-xs font-semibold text-[#090A0F] transition-colors hover:bg-[#F5BE6B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F5BE6B]"
+              className="arcade-btn-gold mt-1 inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-4 py-1.5 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F5BE6B]"
             >
               {phase === 'over' ? (
                 <>
